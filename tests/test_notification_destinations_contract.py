@@ -23,11 +23,16 @@ class NotificationDestinationsContract(unittest.TestCase):
     def test_registration_does_not_switch_runtime(self):
         target = self.data['destinations']['cabinet_mp']
         self.assertEqual(target['registration_status'], 'approved')
-        self.assertEqual(target['runtime_cutover'], 'not_requested')
-        self.assertFalse(target['delivery_verified'])
+        self.assertEqual(target['runtime_cutover'], 'do_not_redirect_existing_broadcasts')
+        self.assertEqual(target['role'], 'dedicated_explicitly_assigned_tasks')
+        self.assertTrue(target['delivery_verified'])
+        self.assertEqual(target['test_message_id'], 1216)
+        self.assertEqual(target['owner_delivery_confirmation_date'], '2026-11-30')
         self.assertFalse(target['interactive_dialog_enabled_by_this_rule'])
         self.assertEqual(self.data['destinations']['remote_server']['message_thread_id'], 758)
         self.assertEqual(self.data['migration']['selected_routes'], [])
+        self.assertFalse(self.data['migration']['redirect_existing_working_broadcasts'])
+        self.assertEqual(self.data['migration']['policy'], 'separate_topic_not_a_replacement')
         for key in ('automatic_bulk_redirect', 'replay_historical_messages', 'retry_uncertain_sends', 'enable_background_llm'):
             self.assertFalse(self.data['migration'][key])
 

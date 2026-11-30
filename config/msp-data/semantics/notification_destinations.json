@@ -13,11 +13,14 @@
       "evidence_message_id": 1215,
       "evidence_url": "https://t.me/c/2485321031/1214/1215",
       "identity_basis": "owner_supplied_name_and_link",
-      "role": "owner_marketplace_notifications",
+      "role": "dedicated_explicitly_assigned_tasks",
       "registration_status": "approved",
-      "runtime_cutover": "not_requested",
-      "delivery_verified": false,
-      "interactive_dialog_enabled_by_this_rule": false
+      "runtime_cutover": "do_not_redirect_existing_broadcasts",
+      "delivery_verified": true,
+      "interactive_dialog_enabled_by_this_rule": false,
+      "test_message_id": 1216,
+      "owner_delivery_confirmation_date": "2026-11-30",
+      "task_catalog_status": "not_defined"
     },
     "remote_server": {
       "title": "Удалённый сервер",
@@ -31,6 +34,8 @@
     "selected_routes": [],
     "replay_historical_messages": false,
     "retry_uncertain_sends": false,
-    "enable_background_llm": false
+    "enable_background_llm": false,
+    "redirect_existing_working_broadcasts": false,
+    "policy": "separate_topic_not_a_replacement"
   }
 }
