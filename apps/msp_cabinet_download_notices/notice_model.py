@@ -1,5 +1,5 @@
 """Pure status-only projection of the existing daily loader's published results."""
-from datetime import date
+from datetime import date, timedelta
 import hashlib
 import json
 
@@ -17,27 +17,38 @@ def canonical_day(value):
 
 
 def current_items(report):
-    if report.get('kind') != 'daily':
-        raise ValueError('Only daily results are in scope')
+    kind = report.get('kind')
+    if kind not in ('daily', 'weekly'):
+        raise ValueError('Unknown result kind')
     day = canonical_day(report['day'])
+    end_day = date.fromisoformat(day)
+    if kind == 'weekly' and end_day.weekday() != 6:
+        raise ValueError('Weekly end must be Sunday')
+    cabinets = WB if kind == 'weekly' else WB + OZ
+    expected_start = (end_day - timedelta(days=6)).isoformat() if kind == 'weekly' else day
     rows = {}
     seen = set()
     for row in report['items']:
         cab = row['cabinet']
         start, end = canonical_day(row['start']), canonical_day(row['end'])
         key = cab, start, end
-        if cab not in WB + OZ or row['status'] not in STATES or start != end or end > day or key in seen:
+        valid_period = (start == end if kind == 'daily' else
+                        date.fromisoformat(end).weekday() == 6 and
+                        (date.fromisoformat(end) - date.fromisoformat(start)).days == 6)
+        if cab not in cabinets or row['status'] not in STATES or not valid_period or end > day or key in seen:
             raise ValueError('Source cabinet/date/state mismatch')
         if type(row.get('attempts', 0)) is not int or row.get('attempts', 0) < 0:
             raise ValueError('Invalid source attempt count')
         if type(row.get('covered_weekly', False)) is not bool:
             raise ValueError('Invalid coverage marker')
+        if kind == 'weekly' and row.get('covered_weekly'):
+            raise ValueError('Daily replacement marker in weekly result')
         seen.add(key)
-        if start == day:
+        if start == expected_start and end == day:
             rows[cab] = row
-    if set(rows) != set(WB + OZ):
-        raise ValueError('Incomplete six-cabinet source snapshot')
-    return [rows[cab] for cab in WB + OZ]
+    if set(rows) != set(cabinets):
+        raise ValueError('Incomplete cabinet source snapshot')
+    return [rows[cab] for cab in cabinets]
 
 
 def ready(report):
@@ -47,6 +58,8 @@ def ready(report):
 def row_text(row):
     name = NAMES[row['cabinet'].split('_', 1)[1]]
     status, code = row['status'], row.get('error_code')
+    if status == 'VERIFIED' and row.get('published_missing'):
+        return '⚠️ ' + name + ' — сводка противоречива: отмечена нескачанная опубликованная часть отчёта.'
     if status == 'VERIFIED':
         return ('⚠️ ' + name + ' — данные в недельном отчёте; дневной отдельно не скачан.'
                 if row.get('covered_weekly') else '✅ ' + name)
@@ -78,8 +91,18 @@ def row_text(row):
 def render(report, *, update=False):
     rows = current_items(report)
     if not ready(report):
-        raise ValueError('Daily processing is still pending')
-    title = 'Ежедневные отчёты за ' + date.fromisoformat(report['day']).strftime('%d.%m.%Y')
+        raise ValueError('Download processing is still pending')
+    end = date.fromisoformat(report['day'])
+    if report['kind'] == 'weekly':
+        title = ('Еженедельные отчёты Wildberries за ' + (end - timedelta(days=6)).strftime('%d.%m.%Y')
+                 + '–' + end.strftime('%d.%m.%Y'))
+        lines = [('Обновление: ' if update else '') + title, '']
+        lines.extend(row_text(row) for row in rows)
+        text = '\n'.join(lines)
+        if len(text.encode('utf-16-le')) // 2 > 3900:
+            raise ValueError('Weekly status report too long; never truncate')
+        return text
+    title = 'Ежедневные отчёты за ' + end.strftime('%d.%m.%Y')
     lines = [('Обновление: ' if update else '') + title]
     for title, cabinets in (('Wildberries', WB), ('Ozon', OZ)):
         lines += ['', title]

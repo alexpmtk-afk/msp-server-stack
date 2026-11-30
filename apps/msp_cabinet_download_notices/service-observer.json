@@ -18,6 +18,7 @@
         "SENDING": "review",
         "WAITING_FOR_SOURCE": "ignore",
         "WAITING_FOR_DOWNLOAD_COMPLETION": "waiting",
+        "WAITING_FOR_DAILY_DELIVERY": "waiting",
         "DELIVERY_UNCERTAIN_NO_REPLAY": "review",
         "SOURCE_OR_LOCAL_ERROR": "unknown"
       }

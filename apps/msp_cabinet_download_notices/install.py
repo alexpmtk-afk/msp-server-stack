@@ -53,10 +53,13 @@ def main():
     if not helper.is_file():
         raise SystemExit('Existing Telegram helper unavailable')
     policy = json.loads((BASE / 'config/msp-data/semantics/cabinet_daily_download_notices.json').read_text())
-    day = (datetime.now(ZoneInfo('Europe/Moscow')).date() - timedelta(days=1)).isoformat()
+    today = datetime.now(ZoneInfo('Europe/Moscow')).date()
+    day = (today - timedelta(days=1)).isoformat()
+    first_weekly_end = (today + timedelta(days=(-today.weekday()) % 7 - 1)).isoformat()
     item = latest_source(Path(policy['source']), day)
     initial_ready = item is not None and ready(item[0])
-    policy.update(first_business_day=day, transport_path=str(helper), transport_sha256=digest(helper))
+    policy.update(first_business_day=day, first_weekly_end=first_weekly_end,
+                  transport_path=str(helper), transport_sha256=digest(helper))
     ROOT.mkdir(mode=0o700, parents=True)
     release = ROOT / 'release'
     release.mkdir(mode=0o700)

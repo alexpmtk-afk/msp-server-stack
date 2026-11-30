@@ -23,6 +23,18 @@ CHAT, THREAD = -1002485321031, 1214
 ROOT = Path('/home/hermes/.local/share/msp/cabinet-download-notices')
 SOURCE = Path('/var/lib/msp-finance-notices/outbox')
 RULE = 'MSP_CABINET_DAILY_DOWNLOAD_NOTICES_V1_20261130'
+WEEKLY_RULE = 'MSP_CABINET_WEEKLY_WB_DOWNLOAD_NOTICES_V1_20261130'
+
+
+def period_key(kind, day):
+    if kind not in ('daily', 'weekly'):
+        raise ValueError('Unsupported source kind')
+    return ('weekly-' if kind == 'weekly' else '') + canonical_day(day)
+
+
+def completed_week_end(now):
+    day = now.astimezone(MSK).date()
+    return day - timedelta(days=day.weekday() + 1)
 
 
 def atomic(path, value):
@@ -54,7 +66,8 @@ def workload(root, rows, *, replace=True):
         if replace:
             db.execute('DELETE FROM items')
         for row in rows:
-            db.execute('INSERT OR REPLACE INTO items VALUES (?, ?)', (row['day'], row['status']))
+            db.execute('INSERT OR REPLACE INTO items VALUES (?, ?)',
+                       (period_key(row.get('kind', 'daily'), row['day']), row['status']))
     os.chmod(path, 0o600)
 
 
@@ -75,30 +88,35 @@ def trusted_json(path, uid):
         os.close(fd)
 
 
-def latest_source(source, day, uid=0):
+def latest_source(source, day, uid=0, *, kind='daily'):
     canonical_day(day)
+    period_key(kind, day)
     files = [p for p in source.iterdir()
-             if re.fullmatch('daily-' + day + r'(?:-update-[0-9a-f]{24})?\.json', p.name)]
+             if re.fullmatch(kind + '-' + day + r'(?:-update-[0-9a-f]{24})?\.json', p.name)]
     if not files:
         return None
     # Root publisher atomically writes each immutable snapshot. Filename hashes
     # are not chronological. This is publication time, not download completion.
     path = max(files, key=lambda p: p.lstat().st_mtime_ns)
     value, evidence = trusted_json(path, uid)
-    expected = 'daily-' + day + ('-update-' + value['update_id'] if value.get('update_id') else '') + '.json'
-    if path.name != expected or value.get('day') != day or value.get('kind') != 'daily':
+    expected = kind + '-' + day + ('-update-' + value['update_id'] if value.get('update_id') else '') + '.json'
+    if path.name != expected or value.get('day') != day or value.get('kind') != kind:
         raise ValueError('Source snapshot identity mismatch')
     return value, evidence
 
 
 class Notifier:
-    def __init__(self, root, source, first_day, *, api, source_uid=0):
+    def __init__(self, root, source, first_day, *, api, source_uid=0, first_weekly_end=None):
         self.root, self.source = Path(root), Path(source)
         self.first_day = datetime.fromisoformat(canonical_day(first_day)).date()
         self.api, self.source_uid = api, source_uid
+        self.first_weekly_end = (datetime.fromisoformat(canonical_day(first_weekly_end)).date()
+                                 if first_weekly_end is not None else None)
+        if self.first_weekly_end is not None and self.first_weekly_end.weekday() != 6:
+            raise ValueError('Weekly cutoff must be Sunday')
 
     def deliver(self, report, evidence):
-        path = self.root / 'deliveries' / (report['day'] + '.json')
+        path = self.root / 'deliveries' / (period_key(report['kind'], report['day']) + '.json')
         ledger = json.loads(path.read_text()) if path.exists() else {'day': report['day'], 'entries': []}
         if any(e['status'] in ('SENDING', 'ACCEPTED', 'UNCERTAIN') for e in ledger['entries']):
             return 'DELIVERY_UNCERTAIN_NO_REPLAY', 0
@@ -111,7 +129,7 @@ class Notifier:
         ledger['entries'].append(entry)
         atomic(path, ledger)  # Durable claim before any Telegram call.
         try:
-            workload(self.root, [{'day': report['day'], 'status': 'SENDING'}], replace=False)
+            workload(self.root, [{'day': report['day'], 'kind': report['kind'], 'status': 'SENDING'}], replace=False)
             answer = self.api('sendMessage', {'chat_id': CHAT, 'message_thread_id': THREAD, 'text': text,
                                              'disable_web_page_preview': True, 'disable_notification': False})
             mid = answer.get('message_id')
@@ -141,7 +159,7 @@ class Notifier:
             except BlockingIOError:
                 return {'status': 'BUSY'}
             day, last = self.first_day, now.date() - timedelta(days=1)
-            pending, sent, unknown = [], 0, False
+            pending, sent, unknown, daily_delivered = [], 0, False, set()
             while day <= last:
                 key = day.isoformat()
                 try:
@@ -155,10 +173,33 @@ class Notifier:
                         sent += attempts
                         if status != 'SENT':
                             pending.append({'day': key, 'status': status})
+                        else:
+                            daily_delivered.add(key)
                 except Exception as exc:
                     unknown = True
                     pending.append({'day': key, 'status': 'SOURCE_OR_LOCAL_ERROR', 'error_type': type(exc).__name__})
                 day += timedelta(days=1)
+            week, last_week = self.first_weekly_end, completed_week_end(now)
+            while week is not None and week <= last_week:
+                key = week.isoformat()
+                try:
+                    item = latest_source(self.source, key, self.source_uid, kind='weekly')
+                    if item is None:
+                        pending.append({'day': key, 'kind': 'weekly', 'status': 'WAITING_FOR_SOURCE'})
+                    elif not ready(item[0]):
+                        pending.append({'day': key, 'kind': 'weekly', 'status': 'WAITING_FOR_DOWNLOAD_COMPLETION'})
+                    elif key not in daily_delivered:
+                        pending.append({'day': key, 'kind': 'weekly', 'status': 'WAITING_FOR_DAILY_DELIVERY'})
+                    else:
+                        status, attempts = self.deliver(*item)
+                        sent += attempts
+                        if status != 'SENT':
+                            pending.append({'day': key, 'kind': 'weekly', 'status': status})
+                except Exception as exc:
+                    unknown = True
+                    pending.append({'day': key, 'kind': 'weekly', 'status': 'SOURCE_OR_LOCAL_ERROR',
+                                    'error_type': type(exc).__name__})
+                week += timedelta(days=7)
             value = {'status': 'UNKNOWN' if unknown else ('WAITING' if pending else 'IDLE'),
                      'queue_size': None if unknown else len(pending), 'pending': pending,
                      'notification_attempts': sent, 'checked_at_msk': now.isoformat(), 'llm_calls': 0,
@@ -183,23 +224,26 @@ def transport(cfg):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=('serve', 'once', 'preview', 'verify'))
+    parser.add_argument('--kind', choices=('daily', 'weekly'), default='daily', help='Preview/verify report kind')
     args = parser.parse_args()
     cfg = json.loads((ROOT / 'policy.json').read_text())
     if cfg['destination'] != {'chat_id': CHAT, 'thread_id': THREAD} or cfg['source'] != str(SOURCE):
         raise ValueError('Scope configuration mismatch')
     if args.action == 'preview':
-        day = (datetime.now(MSK).date() - timedelta(days=1)).isoformat()
-        item = latest_source(SOURCE, day)
+        day = (completed_week_end(datetime.now(MSK)) if args.kind == 'weekly' else
+               datetime.now(MSK).date() - timedelta(days=1)).isoformat()
+        item = latest_source(SOURCE, day, kind=args.kind)
         if item is None:
             raise ValueError('No completed source snapshot')
         print(render(item[0]))
         return
     if args.action == 'verify':
-        day = (datetime.now(MSK).date() - timedelta(days=1)).isoformat()
-        item = latest_source(SOURCE, day)
+        day = (completed_week_end(datetime.now(MSK)) if args.kind == 'weekly' else
+               datetime.now(MSK).date() - timedelta(days=1)).isoformat()
+        item = latest_source(SOURCE, day, kind=args.kind)
         if item is None:
             raise ValueError('No completed source snapshot')
-        ledger = json.loads((ROOT / 'deliveries' / (day + '.json')).read_text())
+        ledger = json.loads((ROOT / 'deliveries' / (period_key(args.kind, day) + '.json')).read_text())
         entry = ledger['entries'][-1]
         if entry['status'] != 'SENT' or not entry['content_readback'] or entry['signature'] != signature(item[0]):
             raise ValueError('Delivery acceptance not verified')
@@ -207,9 +251,11 @@ def main():
             raise ValueError('Wrong delivery scope')
         print(json.dumps({'verified': True, 'day': day, 'message_id': entry['message_id'], 'thread_id': THREAD}))
         return
-    service = Notifier(ROOT, SOURCE, cfg['first_business_day'], api=transport(cfg))
+    service = Notifier(ROOT, SOURCE, cfg['first_business_day'], api=transport(cfg),
+                       first_weekly_end=cfg.get('first_weekly_end'))
     if args.action == 'serve':
         atomic(ROOT / 'ready.json', {'pid': os.getpid(), 'rule_id': RULE, 'mode': 'serve', 'llm_calls': 0,
+                                    'weekly_enabled': service.first_weekly_end is not None,
                                     'runtime_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest()})
     while True:
         service.tick(datetime.now(MSK))
