@@ -1,0 +1,39 @@
+{
+  "rule_id": "MSP_CABINET_TOKEN_CHECKS_V1_20261130",
+  "status": "PREPARED_ROOT_REQUIRED",
+  "schedule": {
+    "time": "06:00",
+    "timezone": "Europe/Moscow",
+    "persistent": false,
+    "on_boot": false
+  },
+  "destination": {
+    "chat_id": -1002485321031,
+    "thread_id": 1214
+  },
+  "scope": "server downloader credentials only; existing 3WB +3Ozon, not separate QRsite/MPSTATS credentials",
+  "credential_source": "/etc/msp-marketplace-reports/cabinets.json",
+  "methods": {
+    "wb": "GET https://common-api.wildberries.ru/ping",
+    "ozon": "POST https://api-seller.ozon.ru/v1/roles {} (documented read)"
+  },
+  "expiry_sources": {
+    "wb": "local exp; not signature validation",
+    "ozon": "live expires_at with timezone"
+  },
+  "warn_within_days": 7,
+  "missing_expiry": "unknown, never infinite or inferred fixed lifespan",
+  "max_probes_per_cabinet_per_day": 1,
+  "max_api_requests_per_day": 6,
+  "mcp_retry_rule_inherited": false,
+  "secrets_copied_or_echoed": false,
+  "root_collector_user_notifier_separation": true,
+  "durable_pre_send_claim": true,
+  "uncertain_auto_replay": false,
+  "old_notices_schedules_loaders_modified": false,
+  "llm_calls": 0,
+  "local_tests": 21,
+  "root_installation_verified": false,
+  "live_probe_verified": false,
+  "first_calendar_event_observed": false
+}
