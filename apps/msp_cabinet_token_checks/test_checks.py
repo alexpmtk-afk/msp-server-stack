@@ -66,6 +66,93 @@ class ProbeTests(unittest.TestCase):
         self.assertNotIn('fixture',text)
 
 class RuntimeTests(unittest.TestCase):
+    def test_service_uses_native_identity_and_retains_sandbox(self):
+        text=(Path(__file__).parent/'service').read_text()
+        self.assertIn('User=hermes\n',text)
+        self.assertNotIn('/usr/bin/setpriv',text)
+        self.assertIn('ExecStart=!/usr/bin/python3 -I -B /usr/local/lib/msp-cabinet-token-checks/runtime.py collect',text)
+        self.assertIn('ExecStartPost=!/usr/bin/python3 -I -B /usr/local/lib/msp-cabinet-token-checks/runtime.py settle',text)
+        self.assertIn('NoNewPrivileges=true',text)
+        self.assertIn('ProtectSystem=strict',text)
+        self.assertIn('ProtectHome=read-only',text)
+
+    def test_identity_probe_rejects_wrong_role_before_writing(self):
+        import identity_probe
+        with patch.object(identity_probe.os,'geteuid',return_value=1001):
+            with self.assertRaises(PermissionError):identity_probe.evidence('root')
+
+    def test_native_repair_refuses_nonroot(self):
+        import native_user_upgrade as repair
+        with patch.object(repair.os,'geteuid',return_value=1001):
+            with self.assertRaises(PermissionError):repair.main()
+
+    def test_native_probe_error_publishes_only_safe_identity_fields(self):
+        import native_user_upgrade as repair,subprocess
+        logs=b'{"status":"IDENTITY_CHECK_FAILED","reason":"UID_MISMATCH","euid":0,"egid":0,"secret":"fixture-secret"}\n'
+        with tempfile.TemporaryDirectory() as directory,patch.object(repair,'STATE',Path(directory)):
+            with patch.object(repair.subprocess,'run',side_effect=[subprocess.CompletedProcess([],1,b'',b'fixture-secret'),subprocess.CompletedProcess([],0,logs,b'')]):
+                with self.assertRaises(RuntimeError):repair.run(['/usr/bin/false'],'IDENTITY_PROBE')
+            path=Path(directory)/'native-user-errors.json'
+            self.assertTrue(path.exists())
+            self.assertNotIn('fixture-secret',path.read_text())
+            self.assertEqual(json.loads(path.read_text())['identity_errors'][0]['reason'],'UID_MISMATCH')
+
+    def native_repair_fixture(self, fail_probe=False):
+        import native_user_upgrade as repair
+        from runtime import fingerprint
+        import contextlib
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);state=root/'state';lib=root/'lib';user=root/'user';here=root/'snapshot';units=root/'units'
+            for p in (state,lib,user,here,units,state/'private',state/'public'):p.mkdir()
+            old=b'original fixture unit';unit=units/'tokens.service';unit.write_bytes(old)
+            candidate=b'candidate fixture unit';(here/'candidate.service').write_bytes(candidate)
+            for n in ('native_user_upgrade.py','identity_probe.py','identity.service'):(here/n).write_bytes(b'fixture')
+            (here/'MANIFEST.json').write_text(json.dumps({n:repair.sha((here/n).read_bytes()) for n in repair.FILES}))
+            manifest={}
+            for n in ('runtime.py','token_checks.py','transport.json','observer.json'):
+                (lib/n).write_bytes(b'fixture');manifest[n]=repair.sha(b'fixture')
+            (state/'installation.json').write_text(json.dumps({'manifest':manifest,'status':'WAITING'}))
+            day=datetime.now().astimezone().date().isoformat()
+            from runtime import MSK
+            now=datetime.now(MSK);day=now.date().isoformat()
+            doc={'day':day,'checked_at':now.isoformat(),'rule':RULE,'items':[]}
+            (state/'public'/(day+'.json')).write_text(json.dumps(doc))
+            (state/'private'/(day+'.json')).write_text(json.dumps({'day':day,'stage':'COMPLETE'}))
+            ledger=user/(day+'.json');ledger.write_text(json.dumps({'status':'SENT','content_readback':True,'signature':fingerprint(doc),'message_id':1230}))
+            before=ledger.read_bytes();calls=[]
+            def run(argv,label):
+                calls.append(label)
+                if label=='IDENTITY_PROBE':
+                    self.assertEqual(unit.read_bytes(),old)
+                    if fail_probe:raise RuntimeError('IDENTITY_PROBE_EXIT_1')
+                if label=='VERIFY_TIMER_ENABLED':return 'enabled'
+                if label=='VERIFY_TIMER_ACTIVE':return 'active'
+                return ''
+            def show(_):return {'ActiveState':'inactive','Result':'success','ExecMainStatus':'0','InvocationID':'fixture'}
+            mapping=dict(HERE=here,STATE=state,LIB=lib,USER=user,UNIT=unit,PROBE_UNIT=units/'probe.service',BACKUP=state/'backup',RECEIPT=state/'receipt.json',OLD_UNIT=repair.sha(old))
+            with contextlib.ExitStack() as stack:
+                for n,v in mapping.items():stack.enter_context(patch.object(repair,n,v))
+                stack.enter_context(patch.object(repair.os,'geteuid',return_value=0))
+                stack.enter_context(patch.object(repair,'raw',side_effect=lambda p,uid=0:Path(p).read_bytes()))
+                stack.enter_context(patch.object(repair,'show',side_effect=show))
+                stack.enter_context(patch.object(repair,'run',side_effect=run))
+                stack.enter_context(patch.object(repair,'identities',return_value={'fixture':True}))
+                stack.enter_context(patch.object(sys,'path',list(sys.path)))
+                if fail_probe:
+                    with self.assertRaises(RuntimeError):repair.main()
+                    self.assertEqual(unit.read_bytes(),old)
+                    self.assertNotIn('CACHED_NATIVE_PIPELINE',calls)
+                else:
+                    with patch('builtins.print'):repair.main()
+                    self.assertEqual(unit.read_bytes(),candidate)
+                    self.assertIn('CACHED_NATIVE_PIPELINE',calls)
+                    self.assertEqual(json.loads((state/'receipt.json').read_text())['status'],'NATIVE_USER_PIPELINE_VERIFIED_NO_REPLAY')
+            self.assertEqual(ledger.read_bytes(),before)
+
+    def test_native_repair_transaction_preserves_sent_ledger(self):self.native_repair_fixture()
+
+    def test_native_probe_failure_never_changes_production_unit(self):self.native_repair_fixture(fail_probe=True)
+
     def test_installer_supplies_required_task_status(self):
         import install
         tree=ast.parse(Path(install.__file__).read_text())

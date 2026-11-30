@@ -21,6 +21,48 @@ metadata:
 Семантика cabinet_token_checks.json. Отдельный блок1214, ежедневно06:00Europe/Moscow;
 это не MCP06:30 и не результат скачивания отчёта.
 
+## Подтверждённый отказ UID и узкое исправление30.11.2026
+
+Журнал владельца: setpriv: setresuid failed: Operation not permitted.
+Не списывать отказ на токены/сеть и не отключатьNoNewPrivileges. Подготовлен
+native-user repair: User=hermes/Group=hermes, толькоcollect/settle с префиксом!,
+отправка/verify непосредственноhermes. Префикс! в установленном systemd255
+снимает только User/Group для конкретной строки, не ограниченияfilesystem/NNP.
+Новый identity_probe проверяетUID0/1001, GID1001, NNP1 и недоступность ключей
+дляhermes ДО любых API/Telegram. Сначала отдельный no-network systemdprobe,
+затем замена толькосвоегоunit сbackup/lock/hash. Полученную сводку/ledgerSENT1230
+не менять; при свежемCOMPLETE+SENT проверить полнуюцепочку только изкэша,
+без новых API/сообщения. Старыйcollector.lock освободить до systemctl start.
+
+Пакетrepair-only: packages/cabinet-token-native-user-20261130/ROOT_COMMAND.txt.
+Нельзя повторять установщикV1/V2. V3 — отдельная чистая установка, не ремонт.
+30offline/hermetic-тестов и user-sideNNP1probe прошли; реальный root-sandbox
+nativeprobe и применение ещёНЕнаблюдались. После команды владельца читать
+/var/lib/msp-cabinet-token-checks/native-user-upgrade-20261130.json, UIDдоказательства,
+actualunitSHA/Result/ExecPost, неизменность source/ledger и timer06:00.
+NATIVE_USER_PIPELINE_VERIFIED_NO_REPLAY — полная кэшированная приёмка;
+NATIVE_IDENTITIES_VERIFIED_WAITING_CALENDAR — идентичности проверены, свежего
+календарного прохода ещёнет. Приошибке native-user-errors.json содержит только
+безопасные stage/exit/UID-причины, не сырые журналы или токены. Не повторять
+частичную коррекцию и не объявлять автоотправку исправленной до readback.
+
+## Последняя живая проверка30.11.2026 14:34МСК
+
+Root-collect завершился exit0: все6ключей ACCEPTED/HTTP200, сроки получены.
+Публичная сводка /var/lib/msp-cabinet-token-checks/public/2026-11-30.json.
+WBдо10.03.2027МСК, Ozonдо07.12.2026МСК (полные оставшиеся6суток).
+В том жеunit ExecStartPost=setpriv notify завершился127 ДО Python/ledger;
+точная причина требует системногоjournal, hermes его не читает. Не объявлять
+причиной initgroups только по unprivileged-пробе: другой контекст полномочий.
+Не повторять токены/сервис/установщик вслепую.
+
+Отдельный прямой notify какhermes использовал уже полученную сводку:
+SENT1230/readback подтверждён, дата30.11.2026, тема1214. Повторно не отправлять.
+Автоматическая доставка ещё НЕ исправлена, root-queue READY_FOR_DELIVERY,
+settle не запускался. Требуется точный журнал этогоunit от администратора,
+потом минимальный исправляющий пакет и проверка реальногоsandbox, не догадки.
+Узкийmsp-devexec даёт только fixeddev/maintenance и НЕ доступ к journal/rootshell.
+
 ## Установка30.11.2026 — подтверждённое продолжение
 
 После команды владельца root-код и обаunit установлены, manifest совпал,

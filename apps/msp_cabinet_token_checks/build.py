@@ -8,7 +8,7 @@ import tarfile
 
 HERE=Path(__file__).resolve().parent
 REPO=HERE.parents[1]
-FILES=('install.py','runtime.py','token_checks.py','test_checks.py','transport.json','service','timer','observer.json')
+FILES=('install.py','runtime.py','token_checks.py','identity_probe.py','native_user_upgrade.py','test_checks.py','transport.json','service','timer','observer.json')
 
 def sha(data):return hashlib.sha256(data).hexdigest()
 
@@ -35,7 +35,7 @@ def main():
             assert m.isfile() and '/' not in m.name and '..' not in m.name and not m.issym() and not m.islnk()
             handle=tar.extractfile(m);assert handle is not None
             assert handle.read()==files[m.name]
-    out=REPO/'packages/cabinet-token-checks-20261130-v2';out.mkdir(parents=True,exist_ok=True)
+    out=REPO/'packages/cabinet-token-checks-20261130-v3';out.mkdir(parents=True,exist_ok=True)
     path=out/'payload.tar';path.write_bytes(raw)
     (out/'MANIFEST.json').write_bytes(manifest)
     script=('set -euo pipefail; umask 022; d=$(mktemp -d /var/lib/msp-token-stage.XXXXXX); '

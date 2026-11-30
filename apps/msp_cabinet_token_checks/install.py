@@ -17,7 +17,7 @@ HERE=Path(__file__).resolve().parent
 TARGET=CONFIG.parent
 UNIT=Path('/etc/systemd/system/msp-cabinet-token-checks.service')
 TIMER=UNIT.with_suffix('.timer')
-FILES={'install.py','runtime.py','token_checks.py','test_checks.py','transport.json','service','timer','observer.json'}
+FILES={'install.py','runtime.py','token_checks.py','identity_probe.py','native_user_upgrade.py','test_checks.py','transport.json','service','timer','observer.json'}
 DROP=['/usr/bin/setpriv','--reuid=hermes','--regid=hermes','--init-groups','--reset-env']
 
 def verify_payload():
@@ -71,7 +71,7 @@ def main():
     for p,mode in ((STATE,0o755),(STATE/'private',0o700),(STATE/'public',0o755),(TARGET,0o755)):
         p.mkdir(mode=mode);p.chmod(mode)
     atomic(STATE/'installation.json',{'rule':RULE,'status':'INSTALLING','manifest':manifest},0o644)
-    for name in ('runtime.py','token_checks.py','transport.json','observer.json'):
+    for name in ('runtime.py','token_checks.py','identity_probe.py','transport.json','observer.json'):
         dest=TARGET/name
         with dest.open('xb') as f:
             os.fchmod(f.fileno(),0o644);f.write((HERE/name).read_bytes());f.flush();os.fsync(f.fileno())

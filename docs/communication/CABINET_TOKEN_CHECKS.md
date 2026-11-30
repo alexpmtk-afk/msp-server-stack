@@ -1,9 +1,41 @@
 # «Кабинет МП»: токены кабинетов в 06:00 МСК
 
 Правило MSP_CABINET_TOKEN_CHECKS_V1_20261130. Текущий экземпляр:
-**INSTALLED_WAITING_FIRST_CHECK**. Файлы и таймер установлены, первая
-авторизация/доставка пока не выполнены. Новый пакетv2 предназначен только
-для чистой установки; существующий экземпляр им не переустанавливать.
+**AUTH_OK_DIRECT_DELIVERY_SENT_NATIVE_FIX_PENDING**. Все6ключей приняты
+30.11.2026 14:34МСК; сохранённый результат доставлен вручную тем жеуведомителем,
+SENT1230/readback. Автоматический post-step не исправлен до применения repair.
+ПакетыV1/V2/V3 для чистойустановки не применять к существующему экземпляру.
+
+## Native-user correction — подготовлено после точного журнала
+
+Журнал владельца: `setpriv: setresuid failed: Operation not permitted`.
+Не отключать NoNewPrivileges и не переводить Telegram-отправителя вroot.
+Новая схема: User=hermes/Group=hermes, только фиксированныеcollect/settle с
+systemd-префиксом!, отправитель/verify запускаются PID1 сразу сUID1001.
+Локальная официальнаяman systemd.service255 проверена: ! меняет применение
+User/Group/SupplementaryGroups, но не снимает filesystem/NNP-ограничения как+.
+
+Ремонтный пакет `packages/cabinet-token-native-user-20261130/ROOT_COMMAND.txt`
+копируется вroot-ownedsnapshot и проверяется поSHA. Он проверяет старый unitSHA,
+runtime/manifest/неактивность, сохраняет точные unit+installation backup.
+Сначала реальная отдельная identity-only/no-network systemd-проба с темжеsandbox:
+rootUID0 иhermesUID/GID1001, NNP1, доступ к ключам уroot/отсутствие уhermes.
+Только после успеха заменяет собственныйunit и добавляет root-ownedidentity_probe.
+Рабочийruntime/token_checks/секреты/старые службы/таймер не меняются.
+
+При сегодняшнем свежемCOMPLETE+SENT1230 проверяется вся новаяцепочка только
+наготовых данных; SHAprivate/public/ledger неизменны, новыхAPI/Telegram0.
+При старом/другом дне не запускать бизнес-часть ради приёмки: только nativeUID
+и ожидание следующего календарного06:00. Не держатьcollector.lock на стартеunit.
+При неудаче unit rollback только по ожидаемомуSHA, без перезапускастарогоjob;
+backup/ошибка/история остаются, повтор вручную не делать.
+
+Факты после команды: native-user-upgrade-20261130.json и native-identity-*.json,
+actualResult/ExecStart/Post/SHA, source/ledger и следующийtimer. Rootошибки
+экспортируются только как безопасные stage/exit/UID-коды вnative-user-errors.json.
+30offline-тестов (включая fixture-транзакцию/отказпробы), shell/unit-синтаксис,
+reproducibleархивы и реальная user-sideNNP1-проба прошли. Root-sandbox
+nativeprobe/применение всёещё НЕнаблюдались: проверит сам ремонтный пакет.
 
 ## Уточнение после команды владельца30.11.2026
 
