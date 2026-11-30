@@ -1,0 +1,23 @@
+{
+  "rule_id": "MSP_CABINET_WEEKLY_WB_DOWNLOAD_NOTICES_V1_20261130",
+  "source_kind": "weekly",
+  "source": "/var/lib/msp-finance-notices/outbox/weekly-YYYY-MM-DD.json",
+  "destination": {"chat_id": -1002485321031, "thread_id": 1214},
+  "additional_delivery_only": true,
+  "marketplaces": ["wb"],
+  "cabinet_ids": ["wb_dmitrieva", "wb_laser_master", "wb_novokshenov"],
+  "period": "complete Monday through Sunday; source day is Sunday; print both full dates, including year boundaries",
+  "eligible_from": "Monday Europe/Moscow after the week closes and the existing loader publishes its terminal snapshot",
+  "ordering": "confirmed daily delivery in1214 for the same Sunday before weekly delivery; weekly waiting never blocks daily",
+  "pending_states": ["WAITING_DATA", "PENDING", "IN_FLIGHT"],
+  "ledger": "deliveries/weekly-YYYY-MM-DD.json, separate from unchanged daily YYYY-MM-DD.json",
+  "preserve_daily_signatures": true,
+  "uncertain_delivery": "block repeats for that kind and period; do not bypass with another key",
+  "existing_758_notices_unchanged": true,
+  "new_downloads_or_retries": false,
+  "loader_schedule_and_budgets_changed": false,
+  "ozon_weekly_enabled": false,
+  "llm_calls": 0,
+  "activation": "first Monday on or after activation; do not broadcast earlier weeks",
+  "installed_service": "reuse msp-cabinet-download-notices.service, no second worker/timer"
+}

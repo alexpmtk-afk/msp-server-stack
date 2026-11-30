@@ -1,0 +1,57 @@
+{
+  "rule_id": "MSP_CABINET_DAILY_DOWNLOAD_NOTICES_V1_20261130",
+  "block": "daily_marketplace_download_results",
+  "destination": {
+    "chat_id": -1002485321031,
+    "thread_id": 1214
+  },
+  "additional_delivery_only": true,
+  "existing_destination_758_unchanged": true,
+  "source": "/var/lib/msp-finance-notices/outbox",
+  "source_file_owner_uid": 0,
+  "source_format": "existing root publisher {daily|weekly}-YYYY-MM-DD[-update-24hex].json",
+  "source_is_read_only": true,
+  "after_processing": "complete snapshot for target period: daily six WB/Ozon cabinets or weekly three WB cabinets; no WAITING_DATA/PENDING/IN_FLIGHT",
+  "business_date": "source report day, never notification or file-mtime date",
+  "poll_seconds": 60,
+  "activation_business_day": "activation Moscow date minus one; no earlier notification replay",
+  "late_changes": "one additional update only for a genuine changed per-cabinet outcome; timestamps alone ignored",
+  "weekly_notices": true,
+  "weekly_coverage_is_daily_download": false,
+  "icons": {
+    "verified_daily": "✅",
+    "confirmed_failure": "❌",
+    "unknown": "⚪",
+    "weekly_coverage_or_uncertain_outcome": "⚠️"
+  },
+  "layout": "business date header; Wildberries + every cabinet; Ozon + every cabinet; icon before name; non-success dash and evidence-based concise cause",
+  "cabinet_ids": [
+    "wb_dmitrieva",
+    "wb_laser_master",
+    "wb_novokshenov",
+    "ozon_dmitrieva",
+    "ozon_laser_master",
+    "ozon_novokshenov"
+  ],
+  "missing_or_foreign_cabinet": "reject snapshot, do not claim complete success",
+  "marketplace_requests": 0,
+  "download_retries_created": 0,
+  "loader_schedules_changed": false,
+  "loader_counters_or_quotas_changed": false,
+  "llm_calls": 0,
+  "outbox": "independent kind+period ledgers/signatures; daily filenames and signatures unchanged; weekly- prefix prevents Sunday collision; SENDING/ACCEPTED/UNCERTAIN never replayed",
+  "source_kinds": [
+    "daily",
+    "weekly"
+  ],
+  "weekly_rule_id": "MSP_CABINET_WEEKLY_WB_DOWNLOAD_NOTICES_V1_20261130",
+  "weekly_only_wildberries": true,
+  "weekly_after_daily_delivery": true,
+  "weekly_period": "previous complete Monday-Sunday, eligible only from Monday Europe/Moscow",
+  "weekly_ledger": "deliveries/weekly-YYYY-MM-DD.json; legacy daily ledger and signatures unchanged",
+  "weekly_activation": "first Monday on or after activation; do not replay older weeks",
+  "enabled_blocks": [
+    "daily_marketplace_download_results",
+    "weekly_wb_download_results"
+  ]
+}

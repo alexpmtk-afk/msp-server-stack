@@ -1,0 +1,22 @@
+[Unit]
+Description=Cabinet MP daily WB/Ozon and weekly WB summaries (no loader calls, no LLM)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I -B /home/hermes/.local/share/msp/cabinet-download-notices/release/notifier.py serve
+WorkingDirectory=/home/hermes/.local/share/msp/cabinet-download-notices/release
+Restart=on-failure
+RestartSec=30
+UMask=0077
+NoNewPrivileges=true
+MemoryMax=128M
+CPUQuota=10%
+TasksMax=16
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+[Install]
+WantedBy=default.target
