@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "rule_id": "MSP_CABINET_MP_DESTINATION_V1_20261130",
+  "decision_date": "2026-11-30",
+  "scope": "msp_remote_server_all_approved_senders",
+  "canonical_document": "docs/communication/CABINET_MP_DESTINATION.md",
+  "destinations": {
+    "cabinet_mp": {
+      "title": "Кабинет МП",
+      "chat_title": "АП_Лазер",
+      "chat_id": "-1002485321031",
+      "message_thread_id": 1214,
+      "evidence_message_id": 1215,
+      "evidence_url": "https://t.me/c/2485321031/1214/1215",
+      "identity_basis": "owner_supplied_name_and_link",
+      "role": "owner_marketplace_notifications",
+      "registration_status": "approved",
+      "runtime_cutover": "not_requested",
+      "delivery_verified": false,
+      "interactive_dialog_enabled_by_this_rule": false
+    },
+    "remote_server": {
+      "title": "Удалённый сервер",
+      "chat_id": "-1002485321031",
+      "message_thread_id": 758,
+      "role": "existing_routes_unchanged"
+    }
+  },
+  "migration": {
+    "automatic_bulk_redirect": false,
+    "selected_routes": [],
+    "replay_historical_messages": false,
+    "retry_uncertain_sends": false,
+    "enable_background_llm": false
+  }
+}

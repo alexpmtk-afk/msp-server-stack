@@ -2,6 +2,10 @@
 
 Canonical instruction for chats and agents that need to work with the MSP remote server.
 
+## Общая адресация уведомлений МСП
+
+Тема «Кабинет МП» зарегистрирована решением владельца30.11.2026 для сообщений по МП от всех согласованных отправителей удалённого сервера, не только Hermes. См. [контракт адресации](communication/CABINET_MP_DESTINATION.md) и `config/msp-data/semantics/notification_destinations.json`. Регистрация не означает автоматического переноса действующих маршрутов, включения нового диалога или повторной доставки истории.
+
 ## Standard transport
 
 The active standard transport is:
