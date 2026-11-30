@@ -431,7 +431,7 @@ class LiveWorker(base.Worker):
 
     def detail(self,item,evidence):
         e=evidence
-        if e.get('message_format')=='SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V1_20261130':
+        if e.get('message_format') in ('SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V1_20261130','SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V2_20261130'):
             text=e['final_action']
             if e.get('google_journal',{}).get('state')!='confirmed':text+='\nЗапись в журнал не подтверждена.'
             return text
@@ -487,7 +487,7 @@ class LiveWorker(base.Worker):
     def discussion_independent(self,source):
         if self.settings.get('shared_distribution_balance'):
             for row in self.db.execute("SELECT evidence_json FROM sig015_test_items WHERE signal_id=? AND state='done'",(source['id'],)):
-                if json.loads(row[0] or '{}').get('message_format')=='SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V1_20261130':return True
+                if json.loads(row[0] or '{}').get('message_format') in ('SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V1_20261130','SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V2_20261130'):return True
         if not self.settings.get('mcp_failure_retry'):return False
         try:
             from .connection_retry import get

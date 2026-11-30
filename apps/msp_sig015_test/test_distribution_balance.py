@@ -13,8 +13,8 @@ class BalanceTests(unittest.TestCase):
         self.assertTrue(result['confirmed']);self.assertEqual(result['allocated'],6)
         self.assertEqual(result['difference'],0)
 
-    def test_only_equal_or_short_by_one_or_two_is_confirmed(self):
-        for q,expected in ((6,True),(5,True),(4,True),(3,False),(7,False),(13,False),(0,False)):
+    def test_shortfall_at_most_two_or_any_excess_is_confirmed(self):
+        for q,expected in ((6,True),(5,True),(4,True),(3,False),(7,True),(13,True),(100,True),(0,False)):
             with self.subTest(q=q):
                 row=dict(marketplace='wb',blockid=1,product_id=1,warehouse_id=10,chrtID=1,quantity=q)
                 self.assertEqual(balance.assess(6,[row])['confirmed'],expected)
@@ -116,11 +116,11 @@ class DistributionFlowTests(unittest.TestCase):
         self.assertEqual(len(self.fx.f.sent),1)
         self.assertIn(balance.MESSAGE,self.fx.f.sent[0]['text'])
 
-    def test_excess_total_keeps_previous_diagnosis(self):
+    def test_excess_total_confirms_other_card_allocation(self):
         self.values[99]=3;self.values[88]=3
         self.finish()
-        self.assertFalse(self.fx.evidence()['distribution_balance']['confirmed'])
-        self.assertIn('не распределила',self.fx.evidence()['final_action'])
+        self.assertTrue(self.fx.evidence()['distribution_balance']['confirmed'])
+        self.assertEqual(self.fx.evidence()['final_action'],balance.MESSAGE)
 
     def test_table_zero_and_active_exception_never_start_related_scan(self):
         self.fx.worker.real_stocks=lambda item,e:dict(state='zero',url='https://example.invalid/table')

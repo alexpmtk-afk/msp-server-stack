@@ -9,7 +9,7 @@ try:
 except ImportError:
     import worker as base
     import msp_diag as diagnostics
-RULE='SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V1_20261130'
+RULE='SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V2_20261130'
 MESSAGE='Общего остатка недостаточно для всех связанных карточек. Остаток распределён на другие карточки.'
 
 def number(value):
@@ -29,7 +29,7 @@ def assess(company,rows):
             if key in seen and seen[key]!=q:raise ValueError('Conflicting observations')
             seen[key]=q
         allocated=sum(seen.values(),Decimal(0));difference=total-allocated
-        result.update(allocated=float(allocated),company=float(total),difference=float(difference),confirmed=allocated>0 and 0<=difference<=2)
+        result.update(allocated=float(allocated),company=float(total),difference=float(difference),confirmed=allocated>0 and difference<=2)
     except (ValueError,TypeError,KeyError,InvalidOperation):result['reason']='unknown_or_conflicting_quantity'
     return result
 
