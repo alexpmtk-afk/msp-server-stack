@@ -1,0 +1,14 @@
+{
+  "kind": "repair_existing_only",
+  "status": "PREPARED_NOT_APPLIED",
+  "archive_sha256": "465f392eb5951debc6c1ae8cabe519b459e3d317872d68faf2da1d296ad5802d",
+  "manifest_sha256": "92eeb007a6f8772797b74dd888cfe4964a718f32183c09b0d1da3d63607fec6c",
+  "reproducible": true,
+  "safe_regular_members": true,
+  "runtime_identity_probe_before_commit": true,
+  "cached_only_acceptance": true,
+  "new_marketplace_requests": 0,
+  "new_telegram_messages": 0,
+  "secrets_copied": false,
+  "root_sandbox_acceptance_observed": false
+}

@@ -1,3 +1,7 @@
+## Кабинет МП — токены в06:00МСК
+
+MSP_CABINET_TOKEN_CHECKS_V1_20261130: отдельный блок1214, ежедневно06:00Europe/Moscow, серверные ключи3WB+3Ozon; принятие контрольнымAPI, причина, точный срок/остатокдней, за7суток⚠️. Канон docs/communication/CABINET_TOKEN_CHECKS.md, навык msp-cabinet-token-checks. WBcommon/ping+локальныйexp, OzonPOST/v1/roles—чтение+expires_at; неизвестное не бессрочно,401 не доказывает истечение. Rootчитает ключи на месте, только безопасныйpublicJSON, отправительhermes, claim/readback/uncertainбезповтора;<=6запросов/сутки. Секреты/права/старые758/загрузчики/MCP06:30/расписания не менять, безLLM. На30.11 PREPARED_ROOT_REQUIRED,21offline-тест; root-установка/живые ключи/SENT ещёНЕпроверены. Нужен hash-verifiedroot-ownedпакет, не sudo наuser-ownedinstaller. После команды владельца читать /var/lib/msp-cabinet-token-checks/installation.json, actualtimer/next/SHA/public и userledger; первый календарныйпроходотдельно.
+
 <!-- MSP_DATED_STARS_20261105 -->
 ## Оценки с датами — приоритет 05.11.2026
 

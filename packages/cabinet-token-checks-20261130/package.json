@@ -1,0 +1,11 @@
+{
+  "status": "PREPARED_ROOT_REQUIRED",
+  "files": 9,
+  "archive_sha256": "db6602f3183d7bf8b0f8ca02cd0385ada8cf55e019cdcae82c1b4da2e33aeaf5",
+  "manifest_sha256": "31968c9bfb4af9917fc67485de8cd1cd4be294a170f1c33ef33e94bf7870b684",
+  "reproducible": true,
+  "safe_regular_members": true,
+  "installed": false,
+  "live_token_checks_performed": false,
+  "command_file": "/home/hermes/workspace/msp-cabinet-token-checks-20261130/repo/packages/cabinet-token-checks-20261130/ROOT_COMMAND.txt"
+}

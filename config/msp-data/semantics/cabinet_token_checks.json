@@ -1,0 +1,59 @@
+{
+  "rule_id": "MSP_CABINET_TOKEN_CHECKS_V1_20261130",
+  "status": "INSTALLED_DELIVERY_VERIFIED",
+  "schedule": {
+    "time": "06:00",
+    "timezone": "Europe/Moscow",
+    "persistent": false,
+    "on_boot": false
+  },
+  "destination": {
+    "chat_id": -1002485321031,
+    "thread_id": 1214
+  },
+  "scope": "server downloader credentials only; existing 3WB +3Ozon, not separate QRsite/MPSTATS credentials",
+  "credential_source": "/etc/msp-marketplace-reports/cabinets.json",
+  "methods": {
+    "wb": "GET https://common-api.wildberries.ru/ping",
+    "ozon": "POST https://api-seller.ozon.ru/v1/roles {} (documented read)"
+  },
+  "expiry_sources": {
+    "wb": "local exp; not signature validation",
+    "ozon": "live expires_at with timezone"
+  },
+  "warn_within_days": 7,
+  "missing_expiry": "unknown, never infinite or inferred fixed lifespan",
+  "max_probes_per_cabinet_per_day": 1,
+  "max_api_requests_per_day": 6,
+  "mcp_retry_rule_inherited": false,
+  "secrets_copied_or_echoed": false,
+  "root_collector_user_notifier_separation": true,
+  "durable_pre_send_claim": true,
+  "uncertain_auto_replay": false,
+  "old_notices_schedules_loaders_modified": false,
+  "llm_calls": 0,
+  "local_tests": 30,
+  "root_installation_verified": true,
+  "live_probe_verified": true,
+  "first_calendar_event_observed": false,
+  "runtime_files_and_timer_verified": true,
+  "registration_recovered": true,
+  "installation_transaction_complete": true,
+  "installer_failure": "REGISTER_TASK_MISSING_REQUIRED_STATUS_EXIT2",
+  "manual_start_permission": "interactive_authentication_required",
+  "installed_runtime_unchanged": true,
+  "future_installer_package": "cabinet-token-checks-20261130-v2",
+  "repeat_original_install": false,
+  "manual_delivery_verified": true,
+  "manual_delivery_message_id": 1230,
+  "automatic_delivery_verified": true,
+  "exact_runtime_failure": "setpriv: setresuid failed: Operation not permitted",
+  "native_user_repair": "NATIVE_USER_PIPELINE_VERIFIED_NO_REPLAY",
+  "native_repair_package": "cabinet-token-native-user-20261130",
+  "fresh_install_package": "cabinet-token-checks-20261130-v3",
+  "native_identity_probe_required_before_commit": true,
+  "no_new_privileges_retained": true,
+  "native_sandbox_identity_verified": true,
+  "acceptance_basis": "cached full native pipeline; no new API or Telegram",
+  "verified_unit_sha256": "a32665cf87e6a8338b4943eea2952c45ffac6cba4498722d297377392834d5bb"
+}

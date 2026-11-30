@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "kind": "service",
+  "workload": {
+    "sources": [
+      {
+        "path": "/var/lib/msp-cabinet-token-checks/queue.sqlite3",
+        "table": "work",
+        "state_column": "state",
+        "states": {
+          "COLLECTING": "review",
+          "READY_FOR_DELIVERY": "waiting",
+          "DONE": "ignore"
+        }
+      }
+    ]
+  },
+  "unit": {
+    "name": "msp-cabinet-token-checks.service",
+    "scope": "system"
+  }
+}
