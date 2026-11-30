@@ -1,0 +1,11 @@
+[Unit]
+Description=MSP morning resource checks dispatcher (MCP block only, no LLM)
+
+[Service]
+Type=oneshot
+Environment=HERMES_HOME=/home/hermes/.hermes
+Environment=TZ=Europe/Moscow
+WorkingDirectory=/home/hermes/.local/share/msp/morning-checks/release
+ExecStart=/usr/bin/python3 /home/hermes/.local/share/msp/morning-checks/release/runtime.py schedule
+TimeoutStartSec=30
+UMask=0077

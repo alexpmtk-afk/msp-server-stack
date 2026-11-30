@@ -1,0 +1,118 @@
+{
+  "rule_id": "MSP_MORNING_MCP_CHECKS_V1_20261130",
+  "schedule": {
+    "time": "06:30",
+    "timezone": "Europe/Moscow",
+    "daily": true,
+    "persistent_catchup": false
+  },
+  "destination": {
+    "chat_id": "-1002485321031",
+    "thread_id": 1214,
+    "title": "Кабинет МП"
+  },
+  "enabled_blocks": [
+    "mcp_marketplaces"
+  ],
+  "direct_marketplace_cabinets_enabled": false,
+  "llm_calls": false,
+  "automatic_repairs": false,
+  "mutations_allowed": false,
+  "catalog_refresh": "authenticated MCP documentation navigation each run; current tools/list when authorized",
+  "new_sections": "report unknown; never execute unreviewed tools",
+  "sections": [
+    {
+      "title": "Пауза рекламной кампании WB",
+      "representative_tool": "wb_campaign_pause",
+      "test_kind": "visibility_only_write_operation",
+      "arguments": null
+    },
+    {
+      "title": "Остатки и исключения WB/Ozon",
+      "representative_tool": "marketplaces_stock_exceptions_list",
+      "test_kind": "read_only",
+      "arguments": {
+        "marketplace": "wb",
+        "blockid": 3,
+        "limit": 1
+      }
+    },
+    {
+      "title": "Остатки 1С",
+      "representative_tool": "stocks_1c",
+      "test_kind": "read_only",
+      "arguments": {
+        "blockid": 13,
+        "page_size": 1
+      }
+    },
+    {
+      "title": "История остатков",
+      "representative_tool": "stock_1c_history",
+      "test_kind": "read_only",
+      "arguments": {
+        "offer_id": "DON.0270",
+        "blockid": 13,
+        "page_size": 1
+      }
+    },
+    {
+      "title": "Поиск компании",
+      "representative_tool": "marketplaces_blocks",
+      "test_kind": "read_only",
+      "arguments": {
+        "q": "novok",
+        "page_size": 1
+      }
+    },
+    {
+      "title": "Лента заказов wb",
+      "representative_tool": "wb_orders",
+      "test_kind": "read_only",
+      "arguments": {
+        "blockid": 3,
+        "page_size": 1
+      }
+    },
+    {
+      "title": "Обновление цен WB и Ozon",
+      "representative_tool": "marketplaces_prices_preview",
+      "test_kind": "read_only",
+      "arguments": {
+        "marketplace": "wb",
+        "blockid": 3,
+        "items": [
+          {
+            "sku": 2003687287,
+            "old_price": 1000,
+            "discount": 10,
+            "min_price": 800
+          }
+        ]
+      }
+    },
+    {
+      "title": "Обновление размеров и веса WB/Ozon",
+      "representative_tool": "marketplaces_dimensions_preview",
+      "test_kind": "read_only",
+      "arguments": {
+        "offer_id": "DON.0270",
+        "length_cm": 25,
+        "width_cm": 15,
+        "height_cm": 5,
+        "weight_g": 350
+      }
+    },
+    {
+      "title": "Решения Orgobot",
+      "representative_tool": "orgobot_price_decisions_list",
+      "test_kind": "read_only",
+      "arguments": {
+        "limit": 1
+      }
+    }
+  ],
+  "preview_inputs": "synthetic harmless validation inputs, not recommendations/current product data",
+  "auth_401_policy": "one common auth failure; all sections untested, no cascading method calls",
+  "duplicate_protection": "one durable result per Moscow day; SENDING/ACCEPTED/UNCERTAIN never resent"
+}
