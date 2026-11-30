@@ -1,0 +1,66 @@
+{
+  "policy": "MSP_ADVERTISING_LIVE_V1_20261130",
+  "authorization": "owner-approved-live-new-signals",
+  "marketplace": "wb",
+  "source": {
+    "channel_id": "-1003375632914",
+    "spreadsheet_id": "1vDdSF-2x1O-qSmOhgyPP6mv-og29sxLDHJbsco5uJ-g",
+    "sheet_id": 1533871927,
+    "sheet_title": "Общие данные",
+    "headers": {
+      "campaign_id": "ID РК",
+      "cabinet": "юр.лицо",
+      "status": "статус",
+      "spend": "потратили (импорт)",
+      "orders_amount": "заработали (импорт)",
+      "drr": "ДРР"
+    },
+    "active_statuses": ["активна", "активна, без ФБО"],
+    "paused_status": "отключена временно"
+  },
+  "rules": {
+    "SIG-021": {
+      "title": "Превышен расход по РК",
+      "formula": "ИЛИ(И(ИЛИ(E2=\"активна\";E2=\"активна, без ФБО\");M2>0,1;K2>3000);И(ИЛИ(E2=\"активна\";E2=\"активна, без ФБО\");ЕОШИБКА(M2);K2>2000))",
+      "drr_gt": 0.1,
+      "spend_gt": 3000,
+      "drr_sheet_error_spend_gt": 2000,
+      "output": "D&K"
+    },
+    "SIG-022": {
+      "title": "Аномально высокий ДРР",
+      "formula": "И(ИЛИ(E2=\"активна\";E2=\"активна, без ФБО\");И(M2>0,25;K2>1000))",
+      "drr_gt": 0.25,
+      "spend_gt": 1000,
+      "output": "D&M"
+    }
+  },
+  "pause": {
+    "tool": "wb_campaign_pause",
+    "arguments": ["campaign_id"],
+    "confirmed_status": "paused",
+    "unchanged_status": "unchanged",
+    "unknown_status": "unknown",
+    "mutation_automatic_retries": 0,
+    "unknown_requires_reconciliation": true
+  },
+  "journal": {
+    "database": "/opt/mcp/data/msp/msp_signal_registry.sqlite3",
+    "entity": "advertising_campaign",
+    "synthetic_sku": false,
+    "preserve_history": true
+  },
+  "delivery": {
+    "owner_chat_id": "-1002485321031",
+    "owner_thread_id": 758,
+    "comment_exact_source": true,
+    "header": "Сигнал: {title}",
+    "group_by": ["marketplace", "cabinet", "campaign_id"],
+    "metrics": ["spend", "drr", "orders_amount"],
+    "orders_amount_label": "Сумма заказов по таблице"
+  },
+  "no_history_replay": true,
+  "no_automatic_resume": true,
+  "model_calls_enabled": false,
+  "live_acceptance_separate": true
+}

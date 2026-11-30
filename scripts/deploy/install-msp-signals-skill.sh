@@ -20,7 +20,8 @@ SKILL="$ROOT/apps/hermes/msp_signals_skill/SKILL.md"
 RULES="$ROOT/docs/signals/REVIEWED_RULES_2026-10-05.md"
 SIM="$ROOT/docs/signals/SIMULATED_NOTIFICATIONS.md"
 STOCK="$ROOT/docs/signals/stock-shortage.md"
-for f in "$SKILL" "$RULES" "$SIM" "$STOCK"; do
+ADS="$ROOT/apps/hermes/msp_signals_skill/references/advertising-campaign-pause.md"
+for f in "$SKILL" "$RULES" "$SIM" "$STOCK" "$ADS"; do
   [[ -f "$f" && -r "$f" ]] || { echo 'STOP: missing skill/reference source'; exit 1; }
 done
 python3 - "$SKILL" "$RULES" "$SIM" <<'PY'
@@ -41,6 +42,7 @@ install -m 0644 "$SKILL" "$TEMP/SKILL.md"
 install -m 0644 "$RULES" "$TEMP/references/reviewed-rules.md"
 install -m 0644 "$SIM" "$TEMP/references/simulated-notifications.md"
 install -m 0644 "$STOCK" "$TEMP/references/stock-shortage.md"
+install -m 0644 "$ADS" "$TEMP/references/advertising-campaign-pause.md"
 COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
 python3 - "$TEMP/references/deployment.json" "$COMMIT" <<'PY'
 import datetime,json,pathlib,sys

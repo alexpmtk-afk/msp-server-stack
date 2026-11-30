@@ -54,7 +54,7 @@ Do not:
 - invent an additional threshold;
 - automatically resume it.
 
-A safe API action tool is still expected. After any future pause request, read back the campaign state; a successful request alone is not proof that the pause actually applied.
+С30.11.2026 владелец разрешил боевые новые SIG-021/022 через `wb_campaign_pause`; канон — [ADVERTISING_WORKFLOW.md](ADVERTISING_WORKFLOW.md). Сверить текущую кампанию и показатели назначенной таблицы; только ответ paused подтверждает паузу по контрактуWB. Затем статус таблицы «отключена временно» и readback. unchanged/unknown не успех; неизвестную отправку не повторять. Единый журнал рекламы, короткий итог758 и комментарий точному оригиналу при любом исходе. ПорогSIG021: активна и (ДРР>10% при расходе>3000 либо ЕОШИБКА(M) при расходе>2000). Старые сигналы не переигрывать. Установку и живую приёмку проверять отдельно.
 
 ## 5. SIG-022 — «Аномально высокий ДРР»
 
@@ -63,6 +63,8 @@ The signal identifies an advertising campaign with an upstream-calculated unacce
 Agreed action: pause exactly that campaign.
 
 The numeric value after the underscore is the DRR value in fractional form, not the amount by which a threshold was exceeded.
+
+Текущий порогSIG022: активна/активна, безФБО, одновременно ДРР>25% и затраты>1000. Все сравнения строгие. Возможные20% не утверждены; формулы/расписание источника не менять. ВыходD&M, в отчёт дополнительно реальные затраты и сумма заказов по таблице.
 
 The same execution restrictions as SIG-021 apply.
 
