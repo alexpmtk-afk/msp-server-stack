@@ -33,9 +33,22 @@ def verify_payload():
 def refuse_existing(paths):
     if any(p.exists() or p.is_symlink() for p in paths):raise ValueError('Existing/partial installation; reconcile, never overwrite')
 
-def run(argv):
-    p=subprocess.run(argv,capture_output=True,timeout=320,env={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','LANG':'C.UTF-8'})
-    if p.returncode:raise RuntimeError('Child command failed; see installation checkpoint, never auto-retry')
+class ChildFailure(RuntimeError):
+    def __init__(self, stage, returncode):
+        self.stage,self.returncode=stage,returncode
+        super().__init__('Installation child failed at '+stage)
+
+def run(argv, *, stage=None):
+    stages={'/usr/bin/systemd-analyze':'UNIT_SYNTAX',
+            'unittest':'OFFLINE_TESTS','prepare':'PREPARE_NOTIFIER','verify':'VERIFY_DELIVERY',
+            'enable':'ENABLE_TIMER','is-enabled':'VERIFY_TIMER_ENABLED','is-active':'VERIFY_TIMER_ACTIVE',
+            'daemon-reload':'RELOAD_UNITS','start':'FIRST_CHECK','show':'READ_TIMER'}
+    stage=stage or next((label for marker,label in stages.items() if marker in argv),'CHILD_COMMAND')
+    try:
+        p=subprocess.run(argv,capture_output=True,timeout=320,env={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','LANG':'C.UTF-8'})
+    except subprocess.TimeoutExpired:
+        raise ChildFailure(stage,None) from None
+    if p.returncode:raise ChildFailure(stage,p.returncode)
     return p.stdout.decode()
 
 def main():
@@ -81,7 +94,7 @@ def main():
              'next_msk':run(['/usr/bin/systemctl','show',TIMER.name,'-p','NextElapseUSecRealtime','--value']).strip(),
              'first_future_calendar_observed':False,'secrets_copied':False}
     atomic(STATE/'installation.json',receipt,0o644)
-    run(DROP+['/usr/bin/python3','/home/hermes/workspace/task-visibility/task.py','msp-cabinet-token-checks-service','running','--title','Токены кабинетов WB/Ozon · 06:00 МСК','--unit',UNIT.name,'--system','--observer',str(TARGET/'observer.json'),'--origin-name','Кабинет МП · токены','--summary','Проверять принятие ключей и сроки действия','--stage','Плановый запуск в 06:00 МСК'])
+    run(DROP+['/usr/bin/python3','/home/hermes/workspace/task-visibility/task.py','msp-cabinet-token-checks-service','running','--title','Токены кабинетов WB/Ozon · 06:00 МСК','--status','Установлен, ожидает первой проверки','--unit',UNIT.name,'--system','--observer',str(TARGET/'observer.json'),'--origin-name','Кабинет МП · токены','--summary','Проверять принятие ключей и сроки действия','--stage','Плановый запуск в 06:00 МСК'],stage='REGISTER_TASK')
     # After 06:00 one controlled acceptance, keyed to today; no old-day catch-up.
     if datetime.now(MSK).hour>=6:
         run(['/usr/bin/systemctl','start',UNIT.name])
@@ -93,4 +106,9 @@ def main():
 if __name__=='__main__':
     try:main()
     except Exception as exc:
-        print(json.dumps({'status':'BLOCKED_OR_PARTIAL_DO_NOT_RETRY','error_type':type(exc).__name__}));sys.exit(1)
+        diagnostic={'status':'BLOCKED_OR_PARTIAL_DO_NOT_RETRY','error_type':type(exc).__name__}
+        if isinstance(exc,ChildFailure):
+            diagnostic.update(stage=exc.stage,exit_code=exc.returncode)
+            if STATE.exists() and os.geteuid()==0:
+                atomic(STATE/'installation-error.json',diagnostic,0o644)
+        print(json.dumps(diagnostic));sys.exit(1)

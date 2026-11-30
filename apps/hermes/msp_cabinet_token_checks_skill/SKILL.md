@@ -21,6 +21,25 @@ metadata:
 Семантика cabinet_token_checks.json. Отдельный блок1214, ежедневно06:00Europe/Moscow;
 это не MCP06:30 и не результат скачивания отчёта.
 
+## Установка30.11.2026 — подтверждённое продолжение
+
+После команды владельца root-код и обаunit установлены, manifest совпал,
+timer active/enabled, следующий01.12.2026 06:00МСК. Квитанция
+INSTALLED_WAITING_FIRST_CHECK; public/ и пользовательскийledger пустые,
+InvocationID/ExecMainStart отсутствуют — первая проверка ещё не запускалась.
+Первоначальныйinstaller остановился на task.py: пропущен обязательный --status
+(exit2), не на API/токенах. Регистрация исправлена какhermes безпереустановки.
+Запускsystemctl--no-ask-password отклонён: Interactive authentication required,
+процесс/API не начинались. Для текущего экземпляра нужен только адресный
+администраторский start msp-cabinet-token-checks.service, не повторROOT_COMMAND.
+
+В будущийinstaller добавлены --status и безопасные stage/exit_code вместо
+неинформативногоRuntimeError;24offline-теста. Исходный архив сhashdb6602f
+сохранён неизменным; пакетv2 — только для новойустановки, не для этого экземпляра.
+При вызове task.py всегда задавать обязательные --title/--status и проверять
+CLI-контракт доroot-установки. Общая ошибкаinstaller не доказывает откат:
+сначала receipt→units/timer→private/public/ledger→точный незавершённыйшаг.
+
 ## Область и смысл
 
 Шесть существующих кабинетов WB/Ozon, ключи серверных загрузчиков. Не выдавать это

@@ -1,6 +1,6 @@
 {
   "rule_id": "MSP_CABINET_TOKEN_CHECKS_V1_20261130",
-  "status": "PREPARED_ROOT_REQUIRED",
+  "status": "INSTALLED_WAITING_FIRST_CHECK",
   "schedule": {
     "time": "06:00",
     "timezone": "Europe/Moscow",
@@ -32,8 +32,16 @@
   "uncertain_auto_replay": false,
   "old_notices_schedules_loaders_modified": false,
   "llm_calls": 0,
-  "local_tests": 21,
+  "local_tests": 24,
   "root_installation_verified": false,
   "live_probe_verified": false,
-  "first_calendar_event_observed": false
+  "first_calendar_event_observed": false,
+  "runtime_files_and_timer_verified": true,
+  "registration_recovered": true,
+  "installation_transaction_complete": false,
+  "installer_failure": "REGISTER_TASK_MISSING_REQUIRED_STATUS_EXIT2",
+  "manual_start_permission": "interactive_authentication_required",
+  "installed_runtime_unchanged": true,
+  "future_installer_package": "cabinet-token-checks-20261130-v2",
+  "repeat_original_install": false
 }

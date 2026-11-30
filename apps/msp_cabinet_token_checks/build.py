@@ -35,7 +35,7 @@ def main():
             assert m.isfile() and '/' not in m.name and '..' not in m.name and not m.issym() and not m.islnk()
             handle=tar.extractfile(m);assert handle is not None
             assert handle.read()==files[m.name]
-    out=REPO/'packages/cabinet-token-checks-20261130';out.mkdir(parents=True,exist_ok=True)
+    out=REPO/'packages/cabinet-token-checks-20261130-v2';out.mkdir(parents=True,exist_ok=True)
     path=out/'payload.tar';path.write_bytes(raw)
     (out/'MANIFEST.json').write_bytes(manifest)
     script=('set -euo pipefail; umask 022; d=$(mktemp -d /var/lib/msp-token-stage.XXXXXX); '

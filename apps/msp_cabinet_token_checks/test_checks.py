@@ -1,4 +1,5 @@
 import base64
+import ast
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -65,6 +66,36 @@ class ProbeTests(unittest.TestCase):
         self.assertNotIn('fixture',text)
 
 class RuntimeTests(unittest.TestCase):
+    def test_installer_supplies_required_task_status(self):
+        import install
+        tree=ast.parse(Path(install.__file__).read_text())
+        commands=[]
+        for node in ast.walk(tree):
+            if isinstance(node,ast.List):
+                literals=[x.value for x in node.elts if isinstance(x,ast.Constant) and isinstance(x.value,str)]
+                if '/home/hermes/workspace/task-visibility/task.py' in literals:commands.append(literals)
+        self.assertEqual(len(commands),1)
+        self.assertIn('--status',commands[0])
+
+    def test_child_failure_retains_safe_stage_without_output(self):
+        import install
+        import subprocess
+        result=subprocess.CompletedProcess(['/usr/bin/false'],2,b'fixture-secret',b'fixture-secret')
+        with patch.object(install.subprocess,'run',return_value=result):
+            with self.assertRaises(install.ChildFailure) as caught:
+                install.run(['/usr/bin/false'],stage='REGISTER_TASK')
+        self.assertEqual(caught.exception.stage,'REGISTER_TASK')
+        self.assertEqual(caught.exception.returncode,2)
+        self.assertNotIn('fixture-secret',str(caught.exception))
+
+    def test_unit_syntax_failure_is_not_mislabeled_as_delivery(self):
+        import install,subprocess
+        result=subprocess.CompletedProcess([],1,b'',b'')
+        with patch.object(install.subprocess,'run',return_value=result):
+            with self.assertRaises(install.ChildFailure) as caught:
+                install.run(['/usr/bin/systemd-analyze','verify','example.service'])
+        self.assertEqual(caught.exception.stage,'UNIT_SYNTAX')
+
     def test_report_preserves_actual_server_error_code(self):
         from runtime import collect
         from token_checks import render
