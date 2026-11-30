@@ -1,0 +1,5 @@
+name: msp-sig015-choice
+version: 1.0.0
+description: SIG015 owner choice for non-FBO exclusions on the existing bot.
+author: Local
+kind: standalone
