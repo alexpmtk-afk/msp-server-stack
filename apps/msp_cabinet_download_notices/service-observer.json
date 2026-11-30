@@ -1,0 +1,26 @@
+{
+  "kind": "service",
+  "unit": {"name": "msp-cabinet-download-notices.service", "scope": "user"},
+  "ready": {
+    "path": "/home/hermes/.local/share/msp/cabinet-download-notices/ready.json",
+    "pid_field": "pid",
+    "match_unit": true,
+    "require": {"mode": "serve", "llm_calls": 0, "rule_id": "MSP_CABINET_DAILY_DOWNLOAD_NOTICES_V1_20261130"},
+    "code_path": "/home/hermes/.local/share/msp/cabinet-download-notices/release/notifier.py",
+    "sha256_field": "runtime_sha256"
+  },
+  "workload": {
+    "sources": [{
+      "path": "/home/hermes/.local/share/msp/cabinet-download-notices/queue.sqlite3",
+      "table": "items",
+      "state_column": "state",
+      "states": {
+        "SENDING": "review",
+        "WAITING_FOR_SOURCE": "ignore",
+        "WAITING_FOR_DOWNLOAD_COMPLETION": "waiting",
+        "DELIVERY_UNCERTAIN_NO_REPLAY": "review",
+        "SOURCE_OR_LOCAL_ERROR": "unknown"
+      }
+    }]
+  }
+}
