@@ -12,6 +12,19 @@ metadata:
 
 # Утренние проверки МСП
 
+## Блок2 — итоги ежедневных загрузок, не запуск в06:30
+
+MSP_CABINET_DAILY_DOWNLOAD_NOTICES_V1_20261130: дополнительный список в ту же
+тему1214 ПОСЛЕ готового результата существующих ежедневных WB/Ozon-загрузчиков.
+Канон `/opt/mcp/projects/msp-server-stack/docs/communication/CABINET_DAILY_DOWNLOAD_NOTICES.md`,
+семантика cabinet_daily_download_notices.json, навык data-pipeline-operations.
+Сервис msp-cabinet-download-notices.service, rootless/read-only подписчик готовых
+сводок: дата источника; Wildberries и его кабинеты, Ozon и его кабинеты; значки
+результата, после неуспеха тире и причина. Weekly coverage не считать daily-download.
+Не запускать скачивание/пять MCP-попыток ради этого списка, не менять сроки,
+счётчики и старые уведомления758. Проверять отдельный журнал и readback.
+Ниже расписание06:30 и пять×180сек относятся только к блоку1MCP.
+
 ## When to Use
 
 При настройке или проверке утреннего тестирования ресурсов МСП, MCP QRsite,
