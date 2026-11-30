@@ -10,12 +10,18 @@ from test_notices import report
 from notifier import Notifier, MSK
 
 
+def write_source(path, value):
+    # Explicit real-publisher mode; transient units can inherit UMask=0002.
+    path.write_text(json.dumps(value))
+    path.chmod(0o644)
+
+
 class DeliveryTests(unittest.TestCase):
     def test_real_tick_uses_existing_result_claims_before_send_and_deduplicates(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, source = Path(tmp) / 'state', Path(tmp) / 'outbox'
             source.mkdir()
-            (source / 'daily-2026-11-29.json').write_text(json.dumps(report()))
+            write_source(source / 'daily-2026-11-29.json', report())
             calls = []
             def api(method, args):
                 state = json.loads((root / 'deliveries/2026-11-29.json').read_text())
@@ -41,7 +47,7 @@ class DeliveryTests(unittest.TestCase):
             root, source = Path(tmp) / 'state', Path(tmp) / 'outbox'
             source.mkdir()
             path = source / 'daily-2026-11-29.json'
-            path.write_text(json.dumps(report()))
+            write_source(path, report())
             calls = []
             def api(method, args):
                 calls.append(method)
@@ -51,7 +57,7 @@ class DeliveryTests(unittest.TestCase):
             service.tick(stamp)
             value = report()
             value['items'][0].update(status='HOLD', http_status=403)
-            path.write_text(json.dumps(value))
+            write_source(path, value)
             service.tick(stamp)
             self.assertEqual(calls, ['sendMessage'])
 
@@ -65,7 +71,7 @@ class DeliveryTests(unittest.TestCase):
                 if case == 'incomplete': value['items'].pop()
                 if case == 'foreign-date': value['day'] = '2026-11-28'
                 target = source / 'daily-2026-11-29.json'
-                if case != 'missing': target.write_text(json.dumps(value))
+                if case != 'missing': write_source(target, value)
                 if case == 'symlink':
                     other = source / 'other.json'
                     target.rename(other)
@@ -82,7 +88,7 @@ class DeliveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root, source = Path(tmp) / 'state', Path(tmp) / 'outbox'
             source.mkdir()
-            (source / 'daily-2026-11-29.json').write_text(json.dumps(report()))
+            write_source(source / 'daily-2026-11-29.json', report())
             calls = []
             service = Notifier(root, source, '2026-11-29', api=lambda *args: calls.append(args), source_uid=os.getuid())
             with patch('notifier.atomic', side_effect=OSError('disk full')):
@@ -97,7 +103,7 @@ class DeliveryTests(unittest.TestCase):
             path = source / 'daily-2026-11-29.json'
             value = report()
             value['items'][0].update(status='HOLD', http_status=429)
-            path.write_text(json.dumps(value))
+            write_source(path, value)
             texts = []
             def api(method, args):
                 if method == 'sendMessage': texts.append(args['text'])
@@ -106,7 +112,7 @@ class DeliveryTests(unittest.TestCase):
             service = Notifier(root, source, '2026-11-29', api=api, source_uid=os.getuid())
             stamp = datetime(2026, 11, 30, 12, 0, tzinfo=MSK)
             service.tick(stamp)
-            path.write_text(json.dumps(report()))
+            write_source(path, report())
             service.tick(stamp)
             service.tick(stamp)
             self.assertEqual(len(texts), 2)
@@ -116,7 +122,7 @@ class DeliveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root, source = Path(tmp) / 'state', Path(tmp) / 'outbox'
             source.mkdir()
-            (source / 'daily-2026-11-29.json').write_text(json.dumps(report()))
+            write_source(source / 'daily-2026-11-29.json', report())
             calls = []
             def api(method, args):
                 calls.append(method)

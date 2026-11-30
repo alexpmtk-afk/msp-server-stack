@@ -40,7 +40,10 @@ def main():
                     'systemd/user/msp-cabinet-download-notices.service',
                     'config/msp-data/semantics/cabinet_daily_download_notices.json'], cwd=BASE, check=True)
     checks = subprocess.run(['/usr/bin/python3', '-I', '-B', '-m', 'unittest', 'discover',
-                             '-s', str(APP), '-p', 'test_*.py'], capture_output=True, text=True, check=True)
+                             '-s', str(APP), '-p', 'test_*.py'], capture_output=True, text=True, check=False)
+    if checks.returncode:
+        print(checks.stderr, file=sys.stderr)
+        raise SystemExit('Offline tests failed before installation; no service or delivery created')
     match = re.search(r'Ran (\d+) tests?', checks.stderr)
     if match is None:
         raise SystemExit('Test count unavailable')
