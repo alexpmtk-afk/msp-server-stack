@@ -2,6 +2,10 @@
 
 Canonical instruction for chats and agents that need to work with the MSP remote server.
 
+## Общая адресация уведомлений МСП
+
+«Кабинет МП» — отдельная ветка задач без переноса существующих рабочих рассылок. С30.11.2026 любое новое собственное сообщение владельца639699477 в АП_Лазер/-1002485321031, теме1214 — обращение к Hermes без @/reply, ответ в ту же тему. Для758 прежний адресный режим, остальные темы закрыты. Бизнес-подтверждения и запрет фоновых LLM-мониторов сохранены. [Контракт общения и проверка](communication/CABINET_MP_DESTINATION.md), семантика `config/msp-data/semantics/notification_destinations.json`. Доставка1216 подтверждена; загрузкаv4/7тестов проверены, живой входящий тест пока ожидается.
+
 ## Standard transport
 
 The active standard transport is:
