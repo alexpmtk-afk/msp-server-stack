@@ -114,5 +114,24 @@
   ],
   "preview_inputs": "synthetic harmless validation inputs, not recommendations/current product data",
   "auth_401_policy": "one common auth failure; all sections untested, no cascading method calls",
-  "duplicate_protection": "one durable result per Moscow day; SENDING/ACCEPTED/UNCERTAIN never resent"
+  "duplicate_protection": "one durable Moscow-day cycle; <=5 claimed attempts; SENDING/ACCEPTED/UNCERTAIN never resent",
+  "block_name": "MCP QR-сайт",
+  "retry": {
+    "max_attempts_total": 5,
+    "delay_seconds_after_failure_completion": 180,
+    "persist_counter_before_launch": true,
+    "stop_after_success": true,
+    "intermediate_failure_messages": false,
+    "final_failure_message_after_attempt": 5,
+    "repeat_old_acceptance": false
+  },
+  "failure_report": {
+    "lines": [
+      "block_name",
+      "last_check_date_and_time_moscow",
+      "http_code_if_known_and_short_context"
+    ],
+    "extra_text": false,
+    "destination_thread_id": 1214
+  }
 }

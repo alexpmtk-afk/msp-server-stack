@@ -52,8 +52,6 @@ def error_status(exc):
         return 'ACCESS_403'
     if code == 429:
         return 'RATE_LIMIT_429'
-    if code is not None and code >= 500:
-        return 'SERVER_5XX'
     if code is not None:
         return 'HTTP_' + str(code)
     if isinstance(exc, TimeoutError):

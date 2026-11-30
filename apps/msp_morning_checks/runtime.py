@@ -15,6 +15,7 @@ import tempfile
 from zoneinfo import ZoneInfo
 
 from monitor import READ_TOOLS, RULE, check_block, documented_sections, error_status, section_catalog
+from mcp_retry import dispatch, execute_cycle, format_report
 
 MSK = ZoneInfo('Europe/Moscow')
 ROOT = Path(os.environ.get('MSP_MORNING_ROOT', '/home/hermes/.local/share/msp/morning-checks'))
@@ -102,35 +103,7 @@ def probe_identity_valid():
 
 
 def report_text(result):
-    rows = result['sections']
-    ok = sum(x['status'] == 'READ_OK' for x in rows)
-    conn = result['connection']['status']
-    lines = ['Утренняя проверка — ' + result['day'], 'Блок 1. MCP «Маркетплейсы»',
-             'Проверка: ' + result['started_at_msk']]
-    meanings = {'AUTH_401': 'HTTP 401: сервер ответил, но авторизация MCP отклонена.',
-                'ACCESS_403': 'HTTP 403: доступ запрещён; это не доказательство неверного токена.',
-                'TRANSPORT_UNAVAILABLE': 'Связь не установлена; причина DNS/TLS/сеть/таймаут не уточнена клиентом.',
-                'RATE_LIMIT_429': 'HTTP 429: ограничение частоты запросов.',
-                'SERVER_5XX': 'Ошибка сервера HTTP 5xx.'}
-    if conn != 'OK':
-        lines.append('⚠️ ' + str(meanings.get(conn, 'Подключение не проверено: ' + conn)))
-        lines.append('Подразделов в каталоге: ' + str(len(rows)) + '. Не проверены из-за общего отказа подключения.')
-        if conn == 'AUTH_401':
-            lines.append('Нужно проверить действительность и включение MCP-доступа на QRsite; секреты в чат не присылать.')
-    else:
-        lines.append('Чтение подтверждено: ' + str(ok) + ' из ' + str(len(rows)) + ' подразделов.')
-        labels = {'READ_OK': 'чтение работает', 'VISIBLE_ONLY': 'виден; выполнение без реальной записи не проверяется',
-                  'TOOL_NOT_VISIBLE': 'метод не виден этому доступу', 'METHOD_ERROR': 'метод вернул ошибку',
-                  'NOT_CHECKED': 'не проверено', 'INVALID_RESPONSE': 'ответ не подтверждает работу'}
-        for row in rows:
-            detail = labels.get(row['status'], meanings.get(row['status'], row['status']))
-            if row['status'] == 'NOT_CHECKED':
-                detail += ' (' + row.get('reason', 'unknown') + ')'
-            lines.append(('✅ ' if row['status'] == 'READ_OK' else '⚠️ ') + row['title'] + ': ' + detail)
-    if result['catalog_status'] != 'FRESH_DOCUMENTATION':
-        lines.append('⚠️ Состав разделов — последний известный; актуальный каталог не подтверждён.')
-    lines.append('Только MCP и сохранённые данные/предпросмотры. Прямое соединение с кабинетами WB/Ozon этим не проверено. Рабочие данные не изменялись.')
-    return '\n'.join(lines)
+    return format_report(result)
 
 
 def send_once(receipt_path, result, *, send=None, readback=None):
@@ -219,24 +192,8 @@ def verify(run_key):
     return True
 
 
-def schedule():
-    stamp = now()
-    if (stamp.hour, stamp.minute) < (6, 30):
-        raise RuntimeError('Not yet 06:30 Moscow')
-    key = 'daily-' + stamp.date().isoformat()
-    # Existing per-day receipt is authoritative; no replay on timer/launcher restart.
-    if (ROOT / 'runs' / (key + '.json')).exists():
-        return 0
-    script = str(Path(__file__).resolve())
-    verifier = [sys.executable, script, 'verify', '--run-key', key]
-    args = [sys.executable, '/home/hermes/workspace/task-visibility/run.py',
-            'msp-morning-' + key, '--title', 'Утренние проверки MCP',
-            '--origin-name', 'Кабинет МП · утренние проверки',
-            '--summary', 'Проверить подразделы Маркетплейсы и доставить результат',
-            '--stage', 'Чтение MCP без изменений данных', '--cwd', str(Path(script).parent),
-            '--verify-command', json.dumps(verifier), '--', sys.executable, script,
-            'run', '--run-key', key, '--notify']
-    return subprocess.run(args, check=False).returncode
+def schedule(*, retry_only=False):
+    return dispatch(sys.modules[__name__], retry_only=retry_only)
 
 
 def timeout_handler(signum, frame):
@@ -245,12 +202,25 @@ def timeout_handler(signum, frame):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('run', 'verify', 'schedule'))
+    parser.add_argument('action', choices=('run', 'verify', 'schedule', 'cycle'))
     parser.add_argument('--run-key')
     parser.add_argument('--notify', action='store_true')
+    parser.add_argument('--retry-only', action='store_true')
+    parser.add_argument('--cycle-day')
+    parser.add_argument('--attempt', type=int)
     args = parser.parse_args()
     if args.action == 'schedule':
-        return schedule()
+        return schedule(retry_only=args.retry_only)
+    if args.action == 'cycle':
+        if not args.cycle_day or args.attempt is None:
+            parser.error('--cycle-day and --attempt required')
+        signal.signal(signal.SIGALRM, timeout_handler)
+        signal.alarm(720)
+        state = execute_cycle(sys.modules[__name__], args.cycle_day, args.attempt)
+        print(json.dumps({'phase': state['phase'], 'attempt': state['attempt']}))
+        return 0
+    if args.notify:
+        parser.error('Use the durable five-attempt cycle for reports, not a single probe')
     if not args.run_key:
         parser.error('--run-key required')
     if args.action == 'verify':

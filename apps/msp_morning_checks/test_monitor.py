@@ -22,7 +22,7 @@ class Checks(unittest.TestCase):
     def test_auth_denial_does_not_disclose_secrets(self):
         self.assertEqual(error_status(RuntimeError('QRsite HTTP 403 qr_supersecret')), 'ACCESS_403')
         self.assertEqual(error_status(RuntimeError('QRsite HTTP 429')), 'RATE_LIMIT_429')
-        self.assertEqual(error_status(RuntimeError('QRsite HTTP 503')), 'SERVER_5XX')
+        self.assertEqual(error_status(RuntimeError('QRsite HTTP 503')), 'HTTP_503')
 
     def test_catalog_additions_are_not_executed(self):
         class Reader:

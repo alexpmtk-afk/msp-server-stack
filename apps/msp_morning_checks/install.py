@@ -29,7 +29,7 @@ def main():
     release = TARGET / 'release'
     release.mkdir(mode=0o700)
     manifest = {}
-    for name in ('monitor.py', 'runtime.py'):
+    for name in ('monitor.py', 'runtime.py', 'mcp_retry.py'):
         dest = release / name
         shutil.copy2(APP / name, dest)
         os.chmod(dest, 0o600)
@@ -43,6 +43,11 @@ def main():
         dest = UNITS / name
         shutil.copy2(BASE / 'systemd/user' / name, dest)
         manifest[str(dest)] = hashlib.sha256(dest.read_bytes()).hexdigest()
+    retry_service = UNITS / 'msp-morning-checks-retry.service'
+    if retry_service.exists():
+        raise SystemExit('Existing retry service; inspect instead of overwriting')
+    shutil.copy2(BASE / 'systemd/user/msp-morning-checks-retry.service', retry_service)
+    manifest[str(retry_service)] = hashlib.sha256(retry_service.read_bytes()).hexdigest()
     subprocess.run(['systemd-analyze', '--user', 'verify', str(UNITS / 'msp-morning-checks.service'),
                     str(UNITS / 'msp-morning-checks.timer')], check=True)
     subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)

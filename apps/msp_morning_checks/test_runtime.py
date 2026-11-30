@@ -20,6 +20,7 @@ class Reader:
 class RuntimeTests(unittest.TestCase):
     def result(self):
         return {'day': '2026-11-30', 'started_at_msk': '30.11.2026 06:30:00 МСК',
+                'finished_at_msk': '2026-11-30T06:30:04+03:00',
                 'connection': {'status': 'AUTH_401'}, 'sections': [{'title': 'x', 'status': 'NOT_CHECKED'}],
                 'catalog_status': 'FRESH_DOCUMENTATION', 'delivery': {'status': 'NOT_REQUESTED'}}
 
@@ -93,10 +94,10 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(runtime.schedule(), 0)
             args = call.call_args.args[0]
             self.assertEqual(args[1], '/home/hermes/workspace/task-visibility/run.py')
-            self.assertEqual(args[2], 'msp-morning-daily-2027-01-01')
-            self.assertIn('daily-2027-01-01', args)
+            self.assertEqual(args[2], 'msp-morning-daily-2027-01-01-a1')
+            self.assertIn('2027-01-01', args)
             verifier = json.loads(args[args.index('--verify-command') + 1])
-            self.assertEqual(verifier[-1], 'daily-2027-01-01')
+            self.assertEqual(verifier[-1], 'daily-2027-01-01-a1')
 
     def test_schedule_does_not_replay_existing_started_day(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(runtime, 'ROOT', Path(tmp)), \
