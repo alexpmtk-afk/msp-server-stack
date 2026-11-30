@@ -702,6 +702,8 @@ class Worker:
                 self.db.rollback()
                 with self.db:
                     self.db.execute("UPDATE sig015_test_outbox SET state='uncertain',error=? WHERE outbox_key=?", (type(exc).__name__, row['outbox_key']))
+                if row['destination']=='owner' and self.discussion_independent(source):
+                    continue
                 break
 
     def cycle(self):

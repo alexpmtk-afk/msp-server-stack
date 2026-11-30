@@ -1,6 +1,6 @@
 """SIG-015 TEST MODE CLI: periodic --once, safe --check/--status.
 
-Only three MCP read methods are permitted. Transport modules are lazy-loaded;
+Only approved stock reads and the read-only card-mapping preview are permitted. Transport modules are lazy-loaded;
 before the authorization date even --once performs no DB writes or network.
 Settings default to settings.json beside this file. No daemon/LLM/getUpdates.
 """
@@ -33,9 +33,10 @@ DEFAULTS = dict(
     max_live_age_seconds=600,
     stock_read_retry=True,
     mcp_failure_retry=True,
+    shared_distribution_balance=False,
     available_stock_policy=False,
 )
-READ_TOOLS = frozenset(('marketplaces_stock_get', 'marketplaces_stock_fbo_get', 'stocks_1c'))
+READ_TOOLS = frozenset(('marketplaces_stock_get', 'marketplaces_stock_fbo_get', 'stocks_1c', 'marketplaces_dimensions_preview'))
 
 
 def load(name, path):
@@ -136,7 +137,7 @@ def settings_for(path):
     settings: dict[str, Any] = dict(DEFAULTS, **supplied)
     if worker.stamp(settings['cutoff']) < worker.stamp(worker.CUTOFF):
         raise ValueError('Cannot move cutoff before owner authorization')
-    for flag in ('enabled', 'test_mode', 'live_mode', 'available_stock_policy', 'mcp_failure_retry'):
+    for flag in ('enabled', 'test_mode', 'live_mode', 'available_stock_policy', 'mcp_failure_retry', 'shared_distribution_balance'):
         if type(settings[flag]) is not bool:
             raise ValueError(flag + ' must be a JSON boolean')
     if settings['live_mode']:

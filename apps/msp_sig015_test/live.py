@@ -42,6 +42,10 @@ class LiveWorker(base.Worker):
         # No automatically resumed mutation after a crash in the send boundary.
         with self.db:
             self.db.execute("UPDATE sig015_live_operations SET state='uncertain' WHERE state='submitting'")
+        if self.settings.get('shared_distribution_balance'):
+            try:from .distribution_balance import schema as balance_schema
+            except ImportError:from distribution_balance import schema as balance_schema
+            balance_schema(self.db)
 
     def eligible(self,source):
         return super().eligible(source) and base.stamp(source['received_at'])>=self.live_cutoff
@@ -161,6 +165,12 @@ class LiveWorker(base.Worker):
     def due(self,seconds):return (base.stamp(self.clock())+timedelta(seconds=seconds)).isoformat()
 
     def action(self,e):
+        if 'situation8' in e['facts']:
+            try:from .distribution_balance import MESSAGE
+            except ImportError:from distribution_balance import MESSAGE
+            return MESSAGE
+        if e.get('distribution_balance',{}).get('state')=='unknown':
+            return 'Проверка не завершена: не удалось однозначно сопоставить распределение остатка по связанным карточкам.'
         if 'situation6' in e['facts']:
             override=e['real_stocks_override'];history=override.get('cell_edit_history',{})
             attribution='автор и время изменения не установлены'
@@ -314,7 +324,7 @@ class LiveWorker(base.Worker):
                 e['facts']=[s for s in e['facts'] if s!='situation4']
                 e['real_stocks_override']=dict(state='unknown',reason='Required table reader unavailable')
                 e['result']='read_error'
-            if self.real_stocks and 'situation4' in e['facts'] and e.get('accounted',{}).get('fbo',{}).get('quantity')==0 and 'real_stocks_override' not in e:
+            if self.real_stocks and 'situation4' in e['facts'] and (e.get('accounted',{}).get('fbo',{}).get('quantity')==0 or self.settings.get('shared_distribution_balance')) and 'real_stocks_override' not in e:
                 try:override=self.real_stocks(item,e)
                 except Exception as exc:override=dict(state='unknown',error=type(exc).__name__)
                 e['real_stocks_override']=override
@@ -325,9 +335,25 @@ class LiveWorker(base.Worker):
                     e['facts'].remove('situation4');e['result']='read_error'
                     e['errors']['real_stocks']='Override table not reliably checked'
                 self.save(item,obj,'checked')
+            if self.settings.get('shared_distribution_balance') and 'situation4' in e['facts'] and 'distribution_balance' not in e:
+                override=e.get('real_stocks_override',{})
+                if override.get('state') not in ('not_found','positive'):
+                    e['facts'].remove('situation4');e['result']='read_error'
+                    e['real_stocks_override']=dict(override,state='unknown')
+                else:
+                    try:from .distribution_balance import step,RULE as balance_rule
+                    except ImportError:from distribution_balance import step,RULE as balance_rule
+                    assessment=step(self,item,source,e)
+                    if assessment is None:return
+                    e['distribution_balance']=assessment
+                    if assessment['confirmed']:
+                        e['facts'].append('situation8');e['rule_id']=balance_rule;e['message_format']=balance_rule
+                    elif assessment.get('state')=='unknown':
+                        e['facts'].remove('situation4');e['result']='read_error';e['errors']['distribution_balance']=assessment.get('reason')
+                self.save(item,obj,'checked')
             allowed=human.approved_removal(self,item,e,obj) if obj.get('human_decision') else 'situation5' in e['facts']
             if not allowed:
-                status='already_equal' if any(s in e['facts'] for s in ('situation1','situation2')) else 'failed' if e['result']=='read_error' else 'pending'
+                status='already_equal' if any(s in e['facts'] for s in ('situation1','situation2','situation8')) else 'failed' if e['result']=='read_error' else 'pending'
                 action='Снятие не выполнено: условия изменились или свежие адресные проверки не подтвердили безопасность. Требуется новое решение.' if obj.get('human_decision') else self.action(e)
                 self.finish(item,obj,e,action,status);return
             active=self.db.execute('''SELECT o.item_key FROM sig015_live_operations o JOIN sig015_test_items i ON i.item_key=o.item_key
@@ -405,6 +431,10 @@ class LiveWorker(base.Worker):
 
     def detail(self,item,evidence):
         e=evidence
+        if e.get('message_format')=='SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V1_20261130':
+            text=e['final_action']
+            if e.get('google_journal',{}).get('state')!='confirmed':text+='\nЗапись в журнал не подтверждена.'
+            return text
         # Persisted final outcome must not be reclassified as the old pre-action case.
         market={'wb':'Wildberries','oz':'Ozon'}.get(item['marketplace'],item['marketplace'] or '?')
         store={'ultra':'ИП Дмитриева (ULTRA)','laser':'Лазер-мастер','novok':'ИП Новокшенов'}.get(item['store'],item['store'] or '?')
@@ -444,9 +474,20 @@ class LiveWorker(base.Worker):
             self.db.execute('UPDATE sig015_test_items SET projected=1 WHERE item_key=?',(item['item_key'],))
 
     def report_chunks(self,blocks,signal_id):
-        return [text.replace('ТЕСТ SIG-015','SIG-015',1) for text in base.chunks(blocks,signal_id)]
+        try:from .distribution_balance import MESSAGE
+        except ImportError:from distribution_balance import MESSAGE
+        seen=set();filtered=[]
+        for text in blocks:
+            if text.startswith(MESSAGE):
+                if text in seen:continue
+                seen.add(text)
+            filtered.append(text)
+        return [text.replace('ТЕСТ SIG-015','SIG-015',1) for text in base.chunks(filtered,signal_id)]
 
     def discussion_independent(self,source):
+        if self.settings.get('shared_distribution_balance'):
+            for row in self.db.execute("SELECT evidence_json FROM sig015_test_items WHERE signal_id=? AND state='done'",(source['id'],)):
+                if json.loads(row[0] or '{}').get('message_format')=='SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V1_20261130':return True
         if not self.settings.get('mcp_failure_retry'):return False
         try:
             from .connection_retry import get
