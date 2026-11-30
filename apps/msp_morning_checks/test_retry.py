@@ -14,13 +14,16 @@ class RetryTests(unittest.TestCase):
         return {'rule_id': 'MSP_MORNING_MCP_CHECKS_V1_20261130', 'status': 'CHECKED',
                 'day': stamp.date().isoformat(), 'finished_at_msk': stamp.isoformat(),
                 'connection': {'status': status}, 'catalog_status': 'FRESH_DOCUMENTATION',
-                'total_sections': 1, 'sections': [{'title': 'Остатки 1С', 'status': 'READ_OK'}],
+                'total_sections': 1, 'sections': [{'title': 'Остатки 1С',
+                    'status': 'READ_OK' if status == 'OK' else 'NOT_CHECKED',
+                    'reason': 'prerequisite:' + status}],
                 'delivery': {'status': 'NOT_REQUESTED'}}
 
-    def test_report_is_exactly_three_short_lines(self):
+    def test_common_refusal_lists_unchecked_subblock_without_claiming_its_failure(self):
         stamp = datetime(2026, 12, 1, 6, 43, 17, tzinfo=runtime.MSK)
         self.assertEqual(retry.format_report(self.result(stamp)),
-                         'MCP QR-сайт\n01.12.2026, 06:43:17 МСК\nHTTP 401 — авторизация отклонена.')
+                         'MCP QR-сайт\n01.12.2026, 06:43:17 МСК\n'
+                         '⚪ Остатки 1С — не проверен: HTTP 401: авторизация MCP отклонена.')
 
     def test_five_failures_only_one_final_notice_and_restart_retains_counter(self):
         stamp = datetime(2026, 12, 1, 6, 30, tzinfo=runtime.MSK)

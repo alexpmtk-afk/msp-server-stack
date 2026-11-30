@@ -75,11 +75,45 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(result['connection']['status'], 'AUTH_401')
             self.assertTrue(runtime.verify('test'))
 
+    def test_growing_catalog_is_delivered_without_truncation_in_verified_parts(self):
+        result = self.result()
+        result['connection']['status'] = 'OK'
+        result['sections'] = [{'title': 'Подблок ' + str(i) + ' ' + 'я' * 60, 'status': 'READ_OK'}
+                              for i in range(100)]
+        sent = []
+        def send(text):
+            self.assertLessEqual(len(text), 3900)
+            sent.append(text)
+            return {'success': True, 'chat_id': runtime.CHAT, 'message_id': len(sent)}
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime.send_once(Path(tmp) / 'r.json', result, send=send, readback=lambda *args: True)
+        self.assertEqual(result['delivery']['status'], 'SENT')
+        self.assertGreater(len(sent), 1)
+        self.assertEqual('\n'.join(sent), runtime.report_text(result))
+
     def test_no_write_method_reaches_existing_client(self):
         reader = runtime.ReadOnlyMCP()
         for name in ('wb_campaign_pause', 'marketplaces_prices_update', 'orgobot_price_decide',
                      'marketplaces_stock_exception_remove', 'marketplaces_dimensions_update'):
             with self.assertRaises(ValueError): reader.read(name, {})
+
+    def test_uncertain_second_page_stops_and_never_replays_first(self):
+        result = self.result()
+        result['sections'] = [{'title': 'Подблок ' + str(i) + ' ' + 'я' * 60, 'status': 'READ_OK'}
+                              for i in range(100)]
+        calls = []
+        def send(text):
+            calls.append(text)
+            if len(calls) == 2:
+                raise TimeoutError('Unknown external outcome')
+            return {'success': True, 'chat_id': runtime.CHAT, 'message_id': 7}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'r.json'
+            runtime.send_once(path, result, send=send, readback=lambda *args: True)
+            runtime.send_once(path, result, send=send, readback=lambda *args: True)
+        self.assertEqual(result['delivery']['status'], 'UNCERTAIN')
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(result['delivery']['pages'][0]['status'], 'SENT')
 
     def test_schedule_before_0630_is_blocked(self):
         stamp = datetime(2026, 12, 1, 6, 29, tzinfo=runtime.MSK)

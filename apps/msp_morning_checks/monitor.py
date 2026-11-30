@@ -69,30 +69,43 @@ def validate_probe(schema, arguments):
     jsonschema.validate(arguments, schema)
 
 
+def method_error_status(payload):
+    # Only explicit structured codes, never arbitrary server text or credentials.
+    if isinstance(payload, dict):
+        error = payload.get('error')
+        sources = [error, payload] if isinstance(error, dict) else [payload]
+        for source in sources:
+            for key in ('http_status', 'http_status_code', 'status_code', 'code'):
+                code = source.get(key)
+                if type(code) is int and 400 <= code <= 599:
+                    return error_status(RuntimeError('HTTP ' + str(code)))
+    return 'METHOD_ERROR'
+
+
 def outcome(result):
     if not isinstance(result, dict):
         return 'INVALID_RESPONSE'
-    if result.get('isError'):
-        return 'METHOD_ERROR'
     payload = result.get('structuredContent')
     if payload is None:
         texts = [x.get('text') for x in result.get('content', [])
                  if isinstance(x, dict) and x.get('type') == 'text']
         if len(texts) != 1:
-            return 'INVALID_RESPONSE'
+            return 'METHOD_ERROR' if result.get('isError') else 'INVALID_RESPONSE'
         if not isinstance(texts[0], str):
             return 'INVALID_RESPONSE'
         try:
             payload = json.loads(texts[0])
         except (TypeError, ValueError):
-            return 'INVALID_RESPONSE'
+            return 'METHOD_ERROR' if result.get('isError') else 'INVALID_RESPONSE'
+    if result.get('isError'):
+        return method_error_status(payload)
     if not isinstance(payload, (dict, list)):
         return 'INVALID_RESPONSE'
     if isinstance(payload, dict):
         if payload.get('error') or payload.get('success') is False:
-            return 'METHOD_ERROR'
+            return method_error_status(payload)
         if payload.get('status') in ('needs_input', 'error', 'failed', 'blocked'):
-            return 'METHOD_ERROR'
+            return method_error_status(payload)
     # A valid empty sample is an available read, NOT proof of fresh/full data.
     return 'READ_OK'
 

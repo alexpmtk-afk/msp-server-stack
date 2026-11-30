@@ -106,40 +106,66 @@ def report_text(result):
     return format_report(result)
 
 
+def report_pages(text, limit=3900):
+    pages, current = [], []
+    for line in text.split('\n'):
+        if len(line) > limit:
+            raise ValueError('One report line exceeds safe Telegram size; do not truncate')
+        if current and len('\n'.join(current + [line])) > limit:
+            pages.append('\n'.join(current))
+            current = []
+        current.append(line)
+    if current:
+        pages.append('\n'.join(current))
+    return pages
+
+
 def send_once(receipt_path, result, *, send=None, readback=None):
     state = result.get('delivery', {}).get('status')
     if state in ('SENT', 'SENDING', 'ACCEPTED', 'UNCERTAIN'):
         return result
     text = report_text(result)
-    result['delivery'] = {'status': 'SENDING', 'chat_id': CHAT, 'thread_id': THREAD, 'text': text}
+    parts = report_pages(text)
+    result['delivery'] = {'status': 'SENDING', 'chat_id': CHAT, 'thread_id': THREAD,
+                          'text': text, 'pages': []}
     atomic(receipt_path, result)  # Write-ahead; failure prevents network.
     try:
-        if send is None:
-            r = subprocess.run(['/home/hermes/.local/bin/hermes', 'send', '--to',
-                                'telegram:' + CHAT + ':' + str(THREAD), '--json', text],
-                               capture_output=True, text=True, timeout=80, check=False)
-            response = json.loads(r.stdout)
-            if r.returncode:
-                raise RuntimeError('Delivery unconfirmed')
-        else:
-            response = send(text)
-        if not response.get('success') or str(response.get('chat_id')) != CHAT:
-            raise RuntimeError('Delivery identity mismatch')
-        mid = int(response['message_id'])
-        result['delivery'].update(status='ACCEPTED', message_id=mid)
-        atomic(receipt_path, result)
-        if readback is None:
-            helper = load_module('_morning_telegram_helper', '/home/hermes/.local/share/msp/sig032-approval/flow.py')
-            try:
-                message = helper.api('editMessageText', {'chat_id': CHAT, 'message_id': mid, 'text': text})
-                confirmed = (message.get('message_id') == mid and str(message.get('chat', {}).get('id')) == CHAT
-                             and message.get('message_thread_id') == THREAD and message.get('text') == text)
-            except RuntimeError as exc:
-                confirmed = 'message is not modified' in str(exc).lower()
-        else:
-            confirmed = readback(mid, text)
-        result['delivery']['status'] = 'SENT' if confirmed else 'UNCERTAIN'
-        result['delivery']['content_readback'] = bool(confirmed)
+        for part in parts:
+            page = {'status': 'SENDING', 'text': part}
+            result['delivery']['pages'].append(page)
+            result['delivery']['status'] = 'SENDING'
+            atomic(receipt_path, result)
+            if send is None:
+                r = subprocess.run(['/home/hermes/.local/bin/hermes', 'send', '--to',
+                                    'telegram:' + CHAT + ':' + str(THREAD), '--json', part],
+                                   capture_output=True, text=True, timeout=80, check=False)
+                response = json.loads(r.stdout)
+                if r.returncode:
+                    raise RuntimeError('Delivery unconfirmed')
+            else:
+                response = send(part)
+            if not response.get('success') or str(response.get('chat_id')) != CHAT:
+                raise RuntimeError('Delivery identity mismatch')
+            mid = int(response['message_id'])
+            page.update(status='ACCEPTED', message_id=mid)
+            result['delivery'].setdefault('message_id', mid)
+            result['delivery']['status'] = 'ACCEPTED'
+            atomic(receipt_path, result)
+            if readback is None:
+                helper = load_module('_morning_telegram_helper', '/home/hermes/.local/share/msp/sig032-approval/flow.py')
+                try:
+                    message = helper.api('editMessageText', {'chat_id': CHAT, 'message_id': mid, 'text': part})
+                    confirmed = (message.get('message_id') == mid and str(message.get('chat', {}).get('id')) == CHAT
+                                 and message.get('message_thread_id') == THREAD and message.get('text') == part)
+                except RuntimeError as exc:
+                    confirmed = 'message is not modified' in str(exc).lower()
+            else:
+                confirmed = readback(mid, part)
+            page.update(status='SENT' if confirmed else 'UNCERTAIN', content_readback=bool(confirmed))
+            atomic(receipt_path, result)
+            if not confirmed:
+                raise RuntimeError('Page readback unconfirmed; stop without replay')
+        result['delivery'].update(status='SENT', content_readback=True)
     except Exception:
         result['delivery']['status'] = 'UNCERTAIN'
     atomic(receipt_path, result)

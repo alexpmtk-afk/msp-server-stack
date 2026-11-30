@@ -42,11 +42,53 @@ def problem_reason(result):
     return None
 
 
+def section_reason(status):
+    # Controlled explanations only: never echo arbitrary server text or credentials.
+    reasons = {
+        'AUTH_401': 'HTTP 401: авторизация MCP отклонена.',
+        'ACCESS_403': 'HTTP 403: доступ запрещён.',
+        'RATE_LIMIT_429': 'HTTP 429: ограничение частоты запросов.',
+        'TIMEOUT': 'истекло время ожидания ответа.',
+        'TRANSPORT_UNAVAILABLE': 'соединение с MCP недоступно.',
+        'LOCAL_CREDENTIAL_SETUP': 'локальные данные авторизации недоступны.',
+        'LOCAL_OR_PROTOCOL_ERROR': 'локальная ошибка или некорректный протокол; первопричина не установлена.',
+        'METHOD_ERROR': 'метод вернул ошибку; первопричина не установлена.',
+        'INVALID_RESPONSE': 'метод вернул ответ недопустимого формата.',
+        'TOOL_NOT_VISIBLE': 'метод отсутствует в полученном каталоге MCP; причина отсутствия не установлена.',
+        'NEW_SECTION_NO_REVIEWED_PROBE': 'новый подблок: безопасный тест ещё не подобран.',
+        'READ_ONLY_SCHEMA_CONTRADICTION': 'схема не подтверждает безопасность чтения.',
+        'SCHEMA_OR_VALIDATOR_UNAVAILABLE': 'тест не соответствует текущей схеме либо валидатор недоступен.',
+        'TIME_BUDGET': 'проверка не выполнена: исчерпано время цикла.',
+    }
+    if status in reasons:
+        return reasons[status]
+    if re.fullmatch(r'HTTP_\d{3}', status):
+        code = status[5:]
+        context = 'ошибка MCP-сервера.' if code.startswith('5') else 'сервер отклонил запрос.'
+        return 'HTTP ' + code + ': ' + context
+    return 'проверка не завершена; причина не установлена.'
+
+
 def format_report(result):
-    # Actual final check completion, never the intended schedule or send time.
+    # MSP_MORNING_SUBBLOCK_REPORT_V2_20261130 supersedes the three-line report.
     stamp = datetime.fromisoformat(result['finished_at_msk']).astimezone(MSK)
-    reason = problem_reason(result) or 'Связь и контрольные чтения доступны.'
-    return 'MCP QR-сайт\n' + stamp.strftime('%d.%m.%Y, %H:%M:%S МСК') + '\n' + reason
+    lines = ['MCP QR-сайт', stamp.strftime('%d.%m.%Y, %H:%M:%S МСК')]
+    for row in result['sections']:
+        status, title = row['status'], row['title']
+        if status == 'READ_OK':
+            lines.append('✅ ' + title)
+        elif status == 'VISIBLE_ONLY':
+            lines.append('⚪ ' + title + ' — метод виден; тест без реальной остановки рекламы не предусмотрен.')
+        elif status == 'NOT_CHECKED':
+            reason = row.get('reason', '')
+            cause = ('не проверен: ' + section_reason(reason.split(':', 1)[1])
+                     if reason.startswith('prerequisite:') else section_reason(reason))
+            lines.append('⚪ ' + title + ' — ' + cause)
+        else:
+            lines.append('❌ ' + title + ' — ' + section_reason(status))
+    if result.get('catalog_status') != 'FRESH_DOCUMENTATION':
+        lines.append('⚠️ Актуальность полного перечня подблоков не подтверждена.')
+    return '\n'.join(lines)
 
 
 def timer_text(due):

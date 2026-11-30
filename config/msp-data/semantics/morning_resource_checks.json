@@ -19,7 +19,7 @@
   "automatic_repairs": false,
   "mutations_allowed": false,
   "catalog_refresh": "authenticated MCP documentation navigation each run; current tools/list when authorized",
-  "new_sections": "report unknown; never execute unreviewed tools",
+  "new_sections": "Include every current documented section; unknown/new sections stay unchecked until a reviewed safe probe exists. Removed sections are omitted from the fresh catalog, not retained as faults.",
   "sections": [
     {
       "title": "Пауза рекламной кампании WB",
@@ -125,13 +125,31 @@
     "final_failure_message_after_attempt": 5,
     "repeat_old_acceptance": false
   },
-  "failure_report": {
-    "lines": [
+  "report": {
+    "rule_id": "MSP_MORNING_SUBBLOCK_REPORT_V2_20261130",
+    "supersedes": "old exactly-three-lines/no-section-list report only; retry timing and safety remain",
+    "header": [
       "block_name",
-      "last_check_date_and_time_moscow",
-      "http_code_if_known_and_short_context"
+      "actual_last_check_date_and_time_moscow"
     ],
-    "extra_text": false,
-    "destination_thread_id": 1214
+    "list_every_current_section": true,
+    "catalog_size_is_fixed": false,
+    "row_format": "emoji + current section title; if not successful, dash + evidence-based short cause",
+    "icons": {
+      "READ_OK": "✅",
+      "failed_actual_request": "❌",
+      "not_checked_or_visibility_only": "⚪",
+      "catalog_completeness_unconfirmed": "⚠️"
+    },
+    "visibility_is_functional_success": false,
+    "no_safe_pause_test": "visible only; do not stop a real campaign; no dry-run in observed schema",
+    "diagnostics": "actual HTTP/structured error codes; never invent token expiration or echo arbitrary server messages; unresolved root cause explicit",
+    "failure_report_after_attempt": 5,
+    "intermediate_failure_messages": false,
+    "success_stops_retries": true,
+    "destination_thread_id": 1214,
+    "long_report": "split on whole rows into <=3900-character parts; verify every part; never truncate or replay uncertain pages",
+    "approved_live_sample_message_id": 1226,
+    "replay_approved_sample": false
   }
 }
