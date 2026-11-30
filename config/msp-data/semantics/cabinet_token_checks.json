@@ -1,6 +1,6 @@
 {
   "rule_id": "MSP_CABINET_TOKEN_CHECKS_V1_20261130",
-  "status": "AUTH_OK_DIRECT_DELIVERY_SENT_NATIVE_FIX_PENDING",
+  "status": "INSTALLED_DELIVERY_VERIFIED",
   "schedule": {
     "time": "06:00",
     "timezone": "Europe/Moscow",
@@ -33,12 +33,12 @@
   "old_notices_schedules_loaders_modified": false,
   "llm_calls": 0,
   "local_tests": 30,
-  "root_installation_verified": false,
+  "root_installation_verified": true,
   "live_probe_verified": true,
   "first_calendar_event_observed": false,
   "runtime_files_and_timer_verified": true,
   "registration_recovered": true,
-  "installation_transaction_complete": false,
+  "installation_transaction_complete": true,
   "installer_failure": "REGISTER_TASK_MISSING_REQUIRED_STATUS_EXIT2",
   "manual_start_permission": "interactive_authentication_required",
   "installed_runtime_unchanged": true,
@@ -46,11 +46,14 @@
   "repeat_original_install": false,
   "manual_delivery_verified": true,
   "manual_delivery_message_id": 1230,
-  "automatic_delivery_verified": false,
+  "automatic_delivery_verified": true,
   "exact_runtime_failure": "setpriv: setresuid failed: Operation not permitted",
-  "native_user_repair": "PREPARED_NOT_APPLIED",
+  "native_user_repair": "NATIVE_USER_PIPELINE_VERIFIED_NO_REPLAY",
   "native_repair_package": "cabinet-token-native-user-20261130",
   "fresh_install_package": "cabinet-token-checks-20261130-v3",
   "native_identity_probe_required_before_commit": true,
-  "no_new_privileges_retained": true
+  "no_new_privileges_retained": true,
+  "native_sandbox_identity_verified": true,
+  "acceptance_basis": "cached full native pipeline; no new API or Telegram",
+  "verified_unit_sha256": "a32665cf87e6a8338b4943eea2952c45ffac6cba4498722d297377392834d5bb"
 }

@@ -21,6 +21,21 @@ metadata:
 Семантика cabinet_token_checks.json. Отдельный блок1214, ежедневно06:00Europe/Moscow;
 это не MCP06:30 и не результат скачивания отчёта.
 
+## Подтверждённый результат30.11.2026 15:13МСК
+
+Исправление ПРИМЕНЕНО: native-user-upgrade-20261130.json имеет
+NATIVE_USER_PIPELINE_VERIFIED_NO_REPLAY/VERIFIED; независимый readback подтвердил
+actualunitSHA a32665cf87e6a8338b4943eea2952c45ffac6cba4498722d297377392834d5bb,
+Userhermes, Resultsuccess, всеpost-stepsexit0, queueDONE и
+installationINSTALLED_DELIVERY_VERIFIED. Root UID0/NNP1 читаетключи;hermes
+UID/GID1001/NNP1 ихнечитает. NativepipelineInvocation
+fd1d4f531f914623b79f8026410993ee. Публичнаясводка/ledgerSENT1230 неизменны;
+неизменностьprivate подтвержденаrootквитанцией, hermes её напрямуюнечитал.
+ДополнительныхAPI/Telegram0. Таймерenabled/active, следующий01.12.2026
+06:00МСК. Это успешная приёмка всей nativeцепочки на сохранённойсводке;
+первыйновый календарныйпроход ещёНЕнаблюдался. Ничего повторнонеустанавливать,
+неперезапускать и неотправлять радиподтверждения. Предыдущие разделы—история.
+
 ## Подтверждённый отказ UID и узкое исправление30.11.2026
 
 Журнал владельца: setpriv: setresuid failed: Operation not permitted.

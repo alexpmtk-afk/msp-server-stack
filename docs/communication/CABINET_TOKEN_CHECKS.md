@@ -1,10 +1,22 @@
 # «Кабинет МП»: токены кабинетов в 06:00 МСК
 
 Правило MSP_CABINET_TOKEN_CHECKS_V1_20261130. Текущий экземпляр:
-**AUTH_OK_DIRECT_DELIVERY_SENT_NATIVE_FIX_PENDING**. Все6ключей приняты
+**INSTALLED_DELIVERY_VERIFIED**. Все6ключей приняты
 30.11.2026 14:34МСК; сохранённый результат доставлен вручную тем жеуведомителем,
-SENT1230/readback. Автоматический post-step не исправлен до применения repair.
+SENT1230/readback. Native-user исправление применено и независимо проверено 30.11.2026 в15:13МСК.
 ПакетыV1/V2/V3 для чистойустановки не применять к существующему экземпляру.
+
+## Подтверждённое применение30.11.2026 15:13МСК
+
+NATIVE_USER_PIPELINE_VERIFIED_NO_REPLAY/VERIFIED. Реальныйunit Userhermes,
+Resultsuccess, Main/Postexit0; queueDONE. UID0 и UID/GID1001 сNNP1 подтверждены
+вреальномsandbox,hermesнечитаетключи. UnitSHAa32665cf87e6a8338b4943eea2952c45ffac6cba4498722d297377392834d5bb
+совпал при независимом чтении; installationINSTALLED_DELIVERY_VERIFIED.
+SENT1230/readback, source/ledger неизменны; privateSHA проверен root-квитанцией,
+не прямымчтениемhermes. НовыхAPI/сообщений0. Таймерenabled/active, следующий
+01.12.2026 06:00МСК. Приёмка выполнена на готовойсводке, первый будущий
+календарныйпроход ещёНЕнаблюдался. Ни ремонт/установку, ни старуюдоставку
+повторять не нужно. Следующие разделы — хронология подготовки/ошибок.
 
 ## Native-user correction — подготовлено после точного журнала
 
