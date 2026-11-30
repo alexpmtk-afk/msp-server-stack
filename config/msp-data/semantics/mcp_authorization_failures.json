@@ -1,0 +1,16 @@
+{
+  "rule_id": "MSP_MCP_AUTHORIZATION_5CHECKS_COMPACT_V1_20261130",
+  "authorization_checks": 5,
+  "initial_denial_counts": true,
+  "subsequent_checks": "readonly MCP initialize via protected CLI and shared limiter",
+  "intermediate_notifications": false,
+  "final_destination": {"chat_id": "-1002485321031", "thread_id": 758},
+  "format": "original_signal_heading + short_connection_authorization_failure",
+  "sku_or_product_lists_in_authorization_final": false,
+  "retry_mutations": false,
+  "technical_retry_policy_unchanged": "10x300s for SIG016 technical errors only",
+  "business_history_preserved": true,
+  "implemented_handler": "SIG-016",
+  "additional_implemented_handlers": {"SIG-015":{"rule":"SIG015_MCP_FAILURE_5X120_COMPACT_V1_20261130","scope":"any_mcp_refusal","attempts":5,"pause_seconds":120,"subsequent_checks":"failed readonly method, never mutation replay","acceptance":"sig015-test/mcp-failure-acceptance.json"}},
+  "other_handlers": "separate review pending; not changed by this release"
+}
