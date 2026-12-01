@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('advertising_projection_test', ROOT / 'projection.py')
 assert spec is not None and spec.loader is not None
 p = importlib.util.module_from_spec(spec); spec.loader.exec_module(p)
-BASE = Path(os.environ.get('ADVERTISING_JOURNAL_SOURCE', '/home/hermes/.local/share/msp/signal-registry/journal.py'))
+BASE = Path(os.environ.get('ADVERTISING_JOURNAL_SOURCE', str(ROOT / 'fixtures/journal_before.py')))
 
 class PatchContractTests(unittest.TestCase):
     def test_drift_rejected(self):

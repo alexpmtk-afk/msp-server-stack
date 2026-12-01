@@ -45,6 +45,7 @@
     "unknown_requires_reconciliation": true
   },
   "journal": {
+    "campaign_tools_reference": "docs/signals/WB_ADVERTISING_MCP_TOOLS.md",
     "database": "/opt/mcp/data/msp/msp_signal_registry.sqlite3",
     "entity": "advertising_campaign",
     "synthetic_sku": false,
@@ -59,7 +60,44 @@
     "metrics": ["spend", "drr", "orders_amount"],
     "orders_amount_label": "Сумма заказов по таблице"
   },
+  "daily_analysis": {
+    "policy": "MSP_ADVERTISING_DAILY_V1_20261201",
+    "owner_authorized": true,
+    "schedule": "09:45",
+    "timezone": "Europe/Moscow",
+    "source": "source",
+    "selector_cell": "S1",
+    "selector_month": "month_of_yesterday_in_Europe_Moscow",
+    "selector_write_scope": "only_S1_approved_dropdown_value_then_readback",
+    "require_import_period_match": true,
+    "continue_observation_after_pause": true,
+    "observe_all_campaign_statuses": true,
+    "numeric_rules": ["SIG-021", "SIG-022"],
+    "daily_error_drr_policy": "exclude_from_DRR_analysis_preserve_campaign_and_raw",
+    "acceptable": "neither_numeric_signal_predicate_is_true",
+    "acceptable_does_not_mean": "DRR_is_greater_than_zero",
+    "triggered_active_action": "shared_once_only_pause_engine_then_observe",
+    "acceptable_paused_action": "recovered_candidate_observation_only",
+    "resume_enabled": false,
+    "shared_campaign_journal_and_lock": true,
+    "synthetic_telegram_signal": false,
+    "model_calls_enabled": false,
+    "runtime_acceptance": "/home/hermes/.local/share/msp/advertising/daily/installation.json"
+  },
   "no_history_replay": true,
+  "campaign_tools": {
+    "read": "wb_campaign_status",
+    "pause": "wb_campaign_pause",
+    "resume": "wb_campaign_resume",
+    "new_adapter": "apps/msp_advertising/campaign_tools.py",
+    "required_remote_arguments": ["campaign_id"],
+    "optional_remote_arguments": ["qrsite_scope"],
+    "scope_ids_are_not_marketplace_blockid": true,
+    "resume_requires_explicit_business_authorization_and_durable_claim": true,
+    "new_adapter_automatic_retries": 0,
+    "morning_probe": "wb_campaign_status only; one durable verified random ID/day; cached retries keep original time; vendor budget preserved",
+    "automatic_resume_enabled": false
+  },
   "no_automatic_resume": true,
   "model_calls_enabled": false,
   "live_acceptance_separate": true
