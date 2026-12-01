@@ -1,0 +1,8 @@
+# Reviewed false positives: a non-secret request/idempotency identifier in
+# passive-registry unit-test fixtures, not a credential. Exact historical
+# commit+path+rule+line only; no rule, directory or future finding is disabled.
+05c769ca2aa1234d6d518d546b3c1a6bf438523c:apps/msp_signal_registry/test_journal.py:generic-api-key:201
+05c769ca2aa1234d6d518d546b3c1a6bf438523c:apps/msp_signal_registry/test_journal.py:generic-api-key:215
+05c769ca2aa1234d6d518d546b3c1a6bf438523c:apps/msp_signal_registry/test_journal.py:generic-api-key:243
+05c769ca2aa1234d6d518d546b3c1a6bf438523c:apps/msp_signal_registry/test_journal.py:generic-api-key:267
+05c769ca2aa1234d6d518d546b3c1a6bf438523c:apps/msp_signal_registry/test_journal.py:generic-api-key:350

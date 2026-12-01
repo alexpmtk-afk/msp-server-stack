@@ -1,0 +1,2 @@
+# Observed installed Telegram SDK; runtime Google auth is not used by tests.
+python-telegram-bot==22.8
