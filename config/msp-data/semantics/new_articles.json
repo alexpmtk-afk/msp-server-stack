@@ -1,0 +1,63 @@
+{
+  "rule_id": "NEW_ARTICLES_MAPPING_V1_20261127",
+  "status": "live_independent_owner_approved_buttons",
+  "canonical_doc": "docs/signals/NEW_ARTICLES_WORKFLOW.md",
+  "signal": {"title": "Новые артикулы - внести в таблицу", "leading_emoji": "any", "trailing_colon_required": false, "links_select_workbooks": false},
+  "source": {"spreadsheet_id": "1gzFWe_EX0F9d8DMMxluUarYCkmgLcxk9C3tTLdLPljM", "sheet": "Новые артикулы", "sheet_id": 1456182526},
+  "nomenclature": {
+    "spreadsheet_id": "1gzFWe_EX0F9d8DMMxluUarYCkmgLcxk9C3tTLdLPljM",
+    "sheet": "Номенклатура с категориями", "sheet_id": 77147754,
+    "mapping": {"id_market": "МП", "id_shop": "Магазин", "market_article": "Артикул МП", "our_article": "Артикул наш"},
+    "preserve_and_check_formulas": ["артикул чистый", "Название"],
+    "missing_formula_notice": {"chat_id": -1002485321031, "thread_id": 758},
+    "preserve_full_our_article": true,
+    "rule_id": "NEW_ARTICLES_NOMENCLATURE_BUTTON_V2_20261201",
+    "write_only": ["МП", "Магазин", "Артикул наш", "Артикул МП"],
+    "sku_storage": "numberValue_NUMBER_0_with_UNFORMATTED_VALUE_readback",
+    "formula_extension": "missing_cells_only_same_column_checked_template_PASTE_FORMULA",
+    "existing_formulas": "preserve_exactly",
+    "array_formulas": "verify_coverage_do_not_duplicate",
+    "no_safe_template": "warn_exact_items_and_fields_no_invented_formula",
+    "grid_expansion": "append_rows_only_when_needed",
+    "readback": "exact_four_fields_and_formulas_and_protected_other_cells"
+  },
+  "duplicates": {
+    "spreadsheet_id": "1ayg7A5y3xIziWfUkqj1mdVU7aJVYJqXPgvMb2gQ3I5M", "sheet": "doubleArticle", "sheet_id": 0,
+    "input_field": "our_article", "form": "BASE/N", "suffix": "positive decimal integer; no upper bound",
+    "unambiguous_shape_regex": "^([^/]+)/([0-9]+)$", "reject_all_zero_suffix": true,
+    "multiple_slashes": "needs_clarification",
+    "mapping": {"full_original_article": "Дубль артикула", "base_before_slash": "Основной артикул"},
+    "write_only": ["Основной артикул", "Дубль артикула"],
+    "do_not_fill": ["Производство", "для ВПР", "Название товара", "Комментарий"],
+    "missing_name_formula_blocks": false, "missing_name_formula_notice_required": false,
+    "identical_pair": "skip_existing", "conflicting_base": "hold_do_not_overwrite",
+    "rewrite_historical_rows": false
+  },
+  "approval_flow": {
+    "rule_id": "NEW_ARTICLES_APPROVAL_FLOW_V1_20261127",
+    "destination": {"chat_id": -1002485321031, "thread_id": 758},
+    "message": "Появились новые артикулы. Требуется внести в таблицу.",
+    "links": [
+      {"label": "Новые артикулы", "url": "https://docs.google.com/spreadsheets/d/1gzFWe_EX0F9d8DMMxluUarYCkmgLcxk9C3tTLdLPljM/edit#gid=1456182526"},
+      {"label": "Дубликаты артикулов", "url": "https://docs.google.com/spreadsheets/d/1ayg7A5y3xIziWfUkqj1mdVU7aJVYJqXPgvMb2gQ3I5M/edit#gid=0"},
+      {"label": "Исходный сигнал", "url_template": "https://t.me/c/3375632914/{verified_source_post_id}"},
+      {"label":"Номенклатура с категориями","url":"https://docs.google.com/spreadsheets/d/1gzFWe_EX0F9d8DMMxluUarYCkmgLcxk9C3tTLdLPljM/edit#gid=77147754"}
+    ],
+    "button": {"text": "Внести дубли", "show_when": "verified_missing_unambiguous_pairs", "remove_on_authorized_click": true, "one_use": true, "authorized_clicker": "verified_owner_user_id", "scope": "saved_duplicate_pairs_only"},
+    "write_before_click": false,
+    "writes_nomenclature": true,
+    "nomenclature_button": {"text":"Внести артикулы","show_when":"missing_exact_cards_and_editor_access","remove_only_own_button":true,"one_use":true,"scope":"saved_source_cards_four_fields_and_safe_formula_extension"},
+    "buttons_are_independent": true,
+    "nomenclature_success_comment": {"rule_id":"NEW_ARTICLES_COMPACT_SUCCESS_COMMENT_V1_20261201","target":"exact_source_post_discussion_reply","template":"Артикулы внесены в таблицу. Добавлено карточек: N.","count":"verified_receipt_added_cards_only","include_item_list":false,"requires_verified_new_additions":true,"old_messages_automatic_rewrite":false},
+    "duplicate_button_writes_nomenclature": false,
+    "success_comment": {"target": "exact_source_post_discussion_reply", "prefix": "Дубли внесены:", "include": "verified_written_duplicate_to_base_pairs", "requires_sheet_readback": true},
+    "replay_old_sources": false,
+    "registry": "existing_unified_registry_NEW-ARTICLES_snapshot_adapter"
+  },
+  "columns_by_unique_header": true,
+  "current_request_allows_google_writes": false,
+  "current_request_allows_telegram_sends": true,
+  "google_write_authorization": "exact_one_use_owner_button_click_only",
+  "runtime_installed": true,
+  "runtime": {"path":"/home/hermes/.local/share/msp/new-articles","plugin":"msp-new-articles","enabled_at":"2026-11-30T06:27:24.081335+00:00","cutoff_message_id":3021,"current_revision":3,"acceptance":"/home/hermes/.local/share/msp/new-articles/comment-format-acceptance.json","nomenclature_acceptance":"/home/hermes/.local/share/msp/new-articles/nomenclature-installation.json","test_card_acceptance":"/home/hermes/.local/share/msp/new-articles/nomenclature-card-acceptance.json","release_tests":43,"fresh_package_tests":44,"checkout_audit_tests":63,"registry_regression_tests":39,"live_owner_click_observed":true,"live_owner_click_exercised_by_agent":false,"live_import_readback_verified":true,"duplicate_editor_access_at_historical_acceptance":false}
+}
