@@ -13,6 +13,7 @@ BASE = Path(__file__).resolve().parents[2]
 APP = BASE / 'apps/msp_morning_checks'
 TARGET = Path('/home/hermes/.local/share/msp/morning-checks')
 UNITS = Path('/home/hermes/.config/systemd/user')
+ADAPTER = Path('/home/hermes/.local/share/msp/advertising/campaign_tools.py')
 
 
 def main():
@@ -23,13 +24,15 @@ def main():
     for suffix in ('service', 'timer'):
         if (UNITS / ('msp-morning-checks.' + suffix)).exists():
             raise SystemExit('Existing unit: abort without overwriting')
+    if not ADAPTER.is_file():
+        raise SystemExit('Install the reviewed shared campaign adapter first')
     subprocess.run(['/usr/bin/python3', '-m', 'unittest', 'discover', '-s', str(APP), '-p', 'test_*.py'],
                    cwd=BASE, check=True)
     TARGET.mkdir(mode=0o700, parents=True, exist_ok=True)
     release = TARGET / 'release'
     release.mkdir(mode=0o700)
     manifest = {}
-    for name in ('monitor.py', 'runtime.py', 'mcp_retry.py'):
+    for name in ('monitor.py', 'runtime.py', 'mcp_retry.py', 'campaign_probe.py'):
         dest = release / name
         shutil.copy2(APP / name, dest)
         os.chmod(dest, 0o600)

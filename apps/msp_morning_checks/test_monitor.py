@@ -32,23 +32,25 @@ class Checks(unittest.TestCase):
         result = check_block(Reader(), ['Новый раздел'], '2026-11-30')
         self.assertEqual(result['sections'][0]['reason'], 'NEW_SECTION_NO_REVIEWED_PROBE')
 
-    def test_every_known_read_and_write_only_visibility(self):
+    def test_every_known_section_uses_a_reviewed_read(self):
         calls = []
         class Reader:
             def initialize(self): pass
             def tools(self):
-                return [{'name': name, 'inputSchema': {'type': 'object'}} for _, name, _ in SPECS]
+                return [{'name': name, 'inputSchema': {'type': 'object'}, 'annotations': {'readOnlyHint': True, 'destructiveHint': False}} for _, name, _ in SPECS]
+            def campaign_probe_arguments(self, day): return {'campaign_id': 123}
             def read(self, name, arguments):
                 calls.append((name, arguments))
-                return {'structuredContent': {'count': 0, 'results': []}}
+                return {'structuredContent': {'campaign_id': 123, 'blockid': 3, 'campaign_status_id': 11, 'status': 'paused', 'status_label': 'На паузе'}} if name == 'wb_campaign_status' else {'structuredContent': {'count': 0, 'results': []}}
         result = check_block(Reader(), section_catalog(), '2026-12-01')
-        self.assertEqual(len(calls), 8)
+        self.assertEqual(len(calls), 9)
         self.assertNotIn('wb_campaign_pause', [x[0] for x in calls])
-        self.assertEqual(result['sections'][0]['status'], 'VISIBLE_ONLY')
-        self.assertEqual(sum(x['status'] == 'READ_OK' for x in result['sections']), 8)
+        self.assertNotIn('wb_campaign_resume', [x[0] for x in calls])
+        self.assertEqual(result['sections'][0]['status'], 'READ_OK')
+        self.assertEqual(sum(x['status'] == 'READ_OK' for x in result['sections']), 9)
         history = next(args for name, args in calls if name == 'stock_1c_history')
         self.assertEqual(history['date_from'], '2026-11-30')
-        self.assertFalse(result['all_functional'])
+        self.assertTrue(result['all_functional'])
 
     def test_schema_drift_blocks_call(self):
         class Reader:

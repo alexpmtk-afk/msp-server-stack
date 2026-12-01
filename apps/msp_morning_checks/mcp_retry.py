@@ -59,6 +59,9 @@ def section_reason(status):
         'READ_ONLY_SCHEMA_CONTRADICTION': 'схема не подтверждает безопасность чтения.',
         'SCHEMA_OR_VALIDATOR_UNAVAILABLE': 'тест не соответствует текущей схеме либо валидатор недоступен.',
         'TIME_BUDGET': 'проверка не выполнена: исчерпано время цикла.',
+        'CAMPAIGN_CANDIDATE_UNAVAILABLE': 'нет проверенного ID кампании для безопасного запроса.',
+        'CAMPAIGN_VENDOR_COOLDOWN': 'чтение отложено: часовой лимит статуса по продавцу.',
+        'CAMPAIGN_PREVIOUS_READ_UNCERTAIN': 'исход прежнего запроса не подтверждён; повтор заблокирован.',
     }
     if status in reasons:
         return reasons[status]
@@ -75,6 +78,9 @@ def format_report(result):
     lines = ['MCP QR-сайт', stamp.strftime('%d.%m.%Y, %H:%M:%S МСК')]
     for row in result['sections']:
         status, title = row['status'], row['title']
+        if row.get('reused') and isinstance(row.get('checked_at'), (int, float)):
+            checked = datetime.fromtimestamp(row['checked_at'], MSK).strftime('%d.%m %H:%M:%S МСК')
+            title += ' (проверено ' + checked + ')'
         if status == 'READ_OK':
             lines.append('✅ ' + title)
         elif status == 'VISIBLE_ONLY':

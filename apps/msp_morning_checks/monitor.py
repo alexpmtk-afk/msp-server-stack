@@ -8,7 +8,7 @@ import time
 RULE = 'MSP_MORNING_MCP_CHECKS_V1_20261130'
 # Reviewed names, not a dynamic execution of tools/list or descriptions.
 SPECS = (
-    ('Пауза рекламной кампании WB', 'wb_campaign_pause', None),
+    ('Управление рекламными кампаниями WB', 'wb_campaign_status', {}),
     ('Остатки и исключения WB/Ozon', 'marketplaces_stock_exceptions_list',
      {'marketplace': 'wb', 'blockid': 3, 'limit': 1}),
     ('Остатки 1С', 'stocks_1c', {'blockid': 13, 'page_size': 1}),
@@ -135,6 +135,7 @@ def check_block(reader, catalog, day, *, validate=validate_probe, clock=time.mon
             row['reason'] = 'prerequisite:' + status
         return result
     mapping = {title: (name, args) for title, name, args in SPECS}
+    mapping['Пауза рекламной кампании WB'] = ('wb_campaign_status', {})
     for row in result['sections']:
         title = row['title']
         if clock() - started >= budget_seconds:
@@ -154,7 +155,18 @@ def check_block(reader, catalog, day, *, validate=validate_probe, clock=time.mon
         if visible[name].get('annotations', {}).get('readOnlyHint') is False:
             row.update(status='NOT_CHECKED', reason='READ_ONLY_SCHEMA_CONTRADICTION')
             continue
+        if name == 'wb_campaign_status' and (visible[name].get('annotations', {}).get('readOnlyHint') is not True or
+                                            visible[name].get('annotations', {}).get('destructiveHint') is not False):
+            row.update(status='NOT_CHECKED', reason='READ_ONLY_SCHEMA_CONTRADICTION')
+            continue
         args = json.loads(json.dumps(base_args))
+        if name == 'wb_campaign_status':
+            try:
+                args = reader.campaign_probe_arguments(day)
+                row['campaign_id'] = args['campaign_id']
+            except Exception:
+                row.update(status='NOT_CHECKED', reason='CAMPAIGN_CANDIDATE_UNAVAILABLE')
+                continue
         if name == 'stock_1c_history':
             yesterday = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
             args.update(date_from=yesterday, date_to=yesterday)
@@ -166,7 +178,21 @@ def check_block(reader, catalog, day, *, validate=validate_probe, clock=time.mon
         row['started_offset_seconds'] = round(clock() - started, 3)
         try:
             response = reader.read(name, args)
-            row['status'] = outcome(response)
+            if name == 'wb_campaign_status' and response.get('_probe_not_checked'):
+                row.update(status='NOT_CHECKED', reason=response['_probe_not_checked'])
+            else:
+                row['status'] = outcome(response)
+            if name == 'wb_campaign_status':
+                payload = response.get('structuredContent')
+                if row['status'] == 'READ_OK' and (not isinstance(payload, dict) or
+                        type(payload.get('campaign_id')) is not int or payload['campaign_id'] != args['campaign_id'] or
+                        type(payload.get('blockid')) is not int or payload['blockid'] <= 0 or
+                        type(payload.get('campaign_status_id')) is not int or payload['campaign_status_id'] < 1 or
+                        not isinstance(payload.get('status_label'), str) or not payload['status_label'].strip() or
+                        payload.get('status') not in ('active', 'paused', 'ready', 'completed')):
+                    row['status'] = 'INVALID_RESPONSE'
+                row['checked_at'] = response.get('_probe_checked_at')
+                row['reused'] = bool(response.get('_probe_reused'))
             row['response_sha256'] = hashlib.sha256(json.dumps(response, sort_keys=True).encode()).hexdigest()
         except Exception as exc:
             row['status'] = error_status(exc)
