@@ -1,5 +1,9 @@
 # Карта сигналов Marketplace
 
+## Новые артикулы — независимые кнопки
+
+Отдельный разрешённый адаптер NEW-ARTICLES, не расширение старого классификатора шести типов. Канон NEW_ARTICLES_WORKFLOW.md, семантика config/msp-data/semantics/new_articles.json, навык apps/hermes/msp_signals_skill/references/new-articles.md. «Внести дубли» и «Внести артикулы» — независимые одноразовые клики владельца; до клика Google не менять. Четыре поля/числовой SKU/сохранение и безопасное продление формул, snapshot и общий поартикульный журнал. После readback комментарий точному сигналу только «Артикулы внесены в таблицу. Добавлено карточек: N.». Сборка/проверки и границы текущей приёмки — apps/msp_new_articles/README.md. Unknown/старые действия не повторять; публикация GitHub не является разрешением установки/слияния.
+
 ## Действующая семантика Hermes (09.10.2026)
 
 Для ручных запросов агенту Hermes («обработай сигналы», «Поднять цену», Сигналы МП) используется Skill `msp-signals` из `apps/hermes/msp_signals_skill/SKILL.md`, установленный на REMOTE в `/home/hermes/.hermes/skills/productivity/msp-signals/`. Установка: `scripts/deploy/install-msp-signals-skill.sh`. Канонические правила шести сигналов: `REVIEWED_RULES_2026-10-05.md`. Фоновый обработчик: `apps/msp_signal_notify/notify.py` (проверка раз в 60 секунд, только тестовые сообщения).
