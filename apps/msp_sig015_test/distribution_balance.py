@@ -75,6 +75,13 @@ def save(w,sid,article,state):
         ON CONFLICT(signal_id,article) DO UPDATE SET payload_json=excluded.payload_json,updated_at=excluded.updated_at''',
         (sid,article,base.js(state),w.clock()));w.db.commit()
 
+
+def source_present(item,e,targets):
+    market='ozon' if item['marketplace']=='oz' else 'wb'
+    pid=e.get('raw',{}).get('fbs',{}).get('target',{}).get('product_id') if market=='ozon' else item['sku']
+    return pid is not None and any(t.get('marketplace')==market and t.get('blockid')==base.BLOCKS[item['store']]
+        and str(t.get('product_id'))==str(pid) for t in targets)
+
 @diagnostics.traced('sig015','shared_distribution_balance')
 def step(w,item,source,e):
     """Resume a shared signal/article scan. None means waiting, never success.
@@ -86,6 +93,8 @@ def step(w,item,source,e):
     row=w.db.execute('SELECT payload_json FROM sig015_distribution_scans WHERE signal_id=? AND article=?',(sid,article)).fetchone()
     state: dict[str,Any]=json.loads(row[0]) if row else dict(rule=RULE,state='reading',index=0,jobs=[dict(kind='catalog')],rows=[],history=[])
     def store():save(w,sid,article,state)
+    if 'targets' in state and not source_present(item,e,state['targets']):
+        return dict(state='unknown',confirmed=False,rule=RULE,reason='Source card absent from related catalog',scan=dict(signal_id=sid,article=article))
     if state['state']=='unknown':return dict(state='unknown',confirmed=False,rule=RULE,reason=state['reason'],scan=dict(signal_id=sid,article=article))
     # A bounded slice shares progress among every zero-SKU of the same signal.
     for _ in range(6):
@@ -122,8 +131,7 @@ def step(w,item,source,e):
                     key=(target['marketplace'],target['blockid'],target['product_id'])
                     if key in targets and targets[key]['offer_id_mp']!=target['offer_id_mp']:raise ValueError('Conflicting related-card mapping')
                     targets[key]=target
-                own=('ozon' if item['marketplace']=='oz' else 'wb',base.BLOCKS[item['store']])
-                if not targets or not any(k[:2]==own and (str(k[2])==str(item['sku']) if own[0]=='wb' else k[2]==e['raw']['fbs']['target']['product_id']) for k in targets):raise ValueError('Source card absent from related catalog')
+                if not source_present(item,e,targets.values()):raise ValueError('Source card absent from related catalog')
                 state['catalog']=data;state['targets']=list(targets.values())
                 state['jobs'].extend(dict(kind='discover',target=t) for t in targets.values())
             elif job['kind']=='discover':

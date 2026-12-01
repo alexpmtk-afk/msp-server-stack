@@ -46,6 +46,10 @@ class LiveWorker(base.Worker):
             try:from .distribution_balance import schema as balance_schema
             except ImportError:from distribution_balance import schema as balance_schema
             balance_schema(self.db)
+        if self.settings.get('daily_result_reuse'):
+            try:from .daily_reuse import initialize
+            except ImportError:from daily_reuse import initialize
+            initialize(self)
 
     def eligible(self,source):
         return super().eligible(source) and base.stamp(source['received_at'])>=self.live_cutoff
@@ -282,6 +286,10 @@ class LiveWorker(base.Worker):
                 self.db.execute("UPDATE sig015_test_items SET state='done',evidence_json=?,completed_at=? WHERE item_key=?",(base.js(obj['final']),self.clock(),item['item_key']))
             return
         if not obj:
+            if self.settings.get('daily_result_reuse'):
+                try:from .daily_reuse import apply as reuse_result
+                except ImportError:from daily_reuse import apply as reuse_result
+                if reuse_result(self,item,source):return
             try:snapshot=self.journal.source_snapshot(item)
             except Exception as exc:snapshot=dict(state='unknown',error=type(exc).__name__)
             self._sheet_snapshots[item['item_key']]=snapshot
@@ -431,6 +439,9 @@ class LiveWorker(base.Worker):
 
     def detail(self,item,evidence):
         e=evidence
+        if e.get('daily_reuse'):
+            proof=e['daily_reuse'];at=base.stamp(proof['morning_source_at']).astimezone(ZoneInfo('Europe/Moscow'))
+            return proof['detail']+'\nИспользован результат утреннего сигнала от '+at.strftime('%d.%m.%Y в %H:%M')+' МСК; повторная проверка не выполнялась.'
         if e.get('message_format') in ('SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V1_20261130','SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V2_20261130'):
             text=e['final_action']
             if e.get('google_journal',{}).get('state')!='confirmed':text+='\nЗапись в журнал не подтверждена.'

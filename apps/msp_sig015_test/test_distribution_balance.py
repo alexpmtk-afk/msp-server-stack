@@ -79,6 +79,16 @@ class DistributionFlowTests(unittest.TestCase):
         import json
         self.assertEqual(json.loads(self.fx.f.sent[1]['reply_parameters'])['message_id'],500)
 
+    def test_completed_shared_scan_rechecks_every_consumer_card(self):
+        self.finish();e=self.fx.evidence();item=dict(self.fx.f.db.execute('SELECT * FROM sig015_test_items LIMIT 1').fetchone());source=dict(self.fx.f.db.execute('SELECT * FROM signals LIMIT 1').fetchone())
+        import json
+        state=json.loads(self.fx.f.db.execute('SELECT payload_json FROM sig015_distribution_scans').fetchone()[0])
+        state['targets']=[t for t in state['targets'] if t['product_id']!=77]
+        self.fx.f.db.execute('UPDATE sig015_distribution_scans SET payload_json=?',(json.dumps(state),));self.fx.f.db.commit()
+        before=len(self.calls);result=balance.step(self.fx.worker,item,source,e)
+        self.assertFalse(result['confirmed']);self.assertEqual(result['state'],'unknown')
+        self.assertEqual(len(self.calls),before)
+
     def test_active_sale_exception_keeps_previous_wait_branch(self):
         self.fx.removed=False;self.fx.f.fbo=2
         self.finish()

@@ -34,6 +34,7 @@ DEFAULTS = dict(
     stock_read_retry=True,
     mcp_failure_retry=True,
     shared_distribution_balance=False,
+    daily_result_reuse=False,
     available_stock_policy=False,
 )
 READ_TOOLS = frozenset(('marketplaces_stock_get', 'marketplaces_stock_fbo_get', 'stocks_1c', 'marketplaces_dimensions_preview'))
@@ -137,7 +138,7 @@ def settings_for(path):
     settings: dict[str, Any] = dict(DEFAULTS, **supplied)
     if worker.stamp(settings['cutoff']) < worker.stamp(worker.CUTOFF):
         raise ValueError('Cannot move cutoff before owner authorization')
-    for flag in ('enabled', 'test_mode', 'live_mode', 'available_stock_policy', 'mcp_failure_retry', 'shared_distribution_balance'):
+    for flag in ('enabled', 'test_mode', 'live_mode', 'available_stock_policy', 'mcp_failure_retry', 'shared_distribution_balance', 'daily_result_reuse'):
         if type(settings[flag]) is not bool:
             raise ValueError(flag + ' must be a JSON boolean')
     if settings['live_mode']:
