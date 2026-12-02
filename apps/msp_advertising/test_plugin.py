@@ -9,6 +9,17 @@ import unittest
 ROOT = Path(__file__).parent
 
 class Plugin(unittest.IsolatedAsyncioTestCase):
+    async def test_owned_resume_reader_uses_new_factory_qualname_for_real_adapter_dedup(self):
+        spec=importlib.util.spec_from_file_location('owned_resume_plugin_factory',ROOT/'gateway_plugin.py')
+        assert spec is not None and spec.loader is not None
+        plugin=importlib.util.module_from_spec(spec);spec.loader.exec_module(plugin)
+        registered=[]
+        plugin.register(types.SimpleNamespace(register_platform_handler=lambda platform,factory:registered.append(factory)))
+        self.assertEqual(len(registered),1)
+        self.assertEqual(registered[0].__qualname__,'wire_advertising_owned_resume_v2',
+                         'The running adapter deduplicates by plugin+qualname, not function object or enable acknowledgement')
+        self.assertEqual(plugin.REVISION,2)
+
     async def test_single_receiver_handler_worker_hot_rewire(self):
         path = ROOT/'gateway_plugin.py'
         self.assertTrue(path.exists(), 'Gateway plugin is not implemented')

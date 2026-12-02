@@ -11,7 +11,7 @@ import traceback
 ROOT = Path('/home/hermes/.local/share/msp/advertising')
 GROUP = -17860
 WORKER = 'msp_advertising_worker'
-REVISION = 1
+REVISION = 2
 
 
 def atomic_json(path, payload):
@@ -51,7 +51,7 @@ def attach(application, runtime, io, root):
     return task
 
 
-def wire_advertising_v1(application, adapter):
+def wire_advertising_owned_resume_v2(application, adapter):
     from hermes_constants import get_hermes_home
     if get_hermes_home().resolve() != Path('/home/hermes/.hermes').resolve():
         return
@@ -74,5 +74,9 @@ def wire_advertising_v1(application, adapter):
     atomic_json(ROOT/'gateway-ready.json', {'pid': os.getpid(), 'revision': REVISION, 'loaded_at': io.e.now(), 'handler_count': sum(getattr(h.callback, '_msp_advertising', False) for h in application.handlers.get(GROUP, [])), 'worker': task.get_name(), 'model_calls_enabled': False, 'uses_existing_telegram_receiver': True, 'hashes': hashes, 'plugin_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(), 'settings': config})
 
 
+# The adapter keeps (plugin, factory.__qualname__) after disable/enable. A new
+# implementation must have a new qualname; attach replaces only our own hooks.
+wire_advertising_v1 = wire_advertising_owned_resume_v2
+
 def register(ctx):
-    ctx.register_platform_handler('telegram', wire_advertising_v1)
+    ctx.register_platform_handler('telegram', wire_advertising_owned_resume_v2)
