@@ -1,5 +1,5 @@
 """Per-worker protected read session; no stock-result cache or mutations."""
-import importlib.util,time,json,os,re,sys,subprocess,selectors
+import importlib.util,time,json,os,re,sys,subprocess,selectors,hashlib
 from pathlib import Path
 from contextlib import contextmanager
 from typing import Any
@@ -14,11 +14,18 @@ ENV_KEYS=('MSP_DIAG_OPERATION_ID','MSP_DIAG_PARENT_ID','MSP_DIAG_SIGNAL_ID','MSP
 MAX_FRAME=16*1024*1024
 
 
-def protected_client():
+def protected_client(*,stock_budget=False):
+    lane_installer=None
+    if stock_budget:
+        try:from .stock_read_budget import LEGACY_CLIENT_SHA256,install_lane as lane_installer
+        except ImportError:from stock_read_budget import LEGACY_CLIENT_SHA256,install_lane as lane_installer
+        if hashlib.sha256(CLIENT.read_bytes()).hexdigest()!=LEGACY_CLIENT_SHA256:raise RuntimeError('Unreviewed MCP limiter: stock lane is not permitted')
     spec=importlib.util.spec_from_file_location('_sig015_protected_read_client',CLIENT)
     if spec is None or spec.loader is None:raise RuntimeError('Protected MCP client unavailable')
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    return module.Client()
+    client=module.Client()
+    if lane_installer is not None:lane_installer(module,client)
+    return client
 
 
 class Broker:
@@ -103,8 +110,9 @@ def serve(*,broker=None,source=None,target=None):
 
 class PipeReads:
     """One serial read-only child per existing worker; credentials stay in child."""
-    def __init__(self,*,command=None,timeout:float=110):
+    def __init__(self,*,command=None,timeout:float=110,stock_budget=False):
         self.command=command or [sys.executable,str(Path(__file__).resolve()),'--broker']
+        if stock_budget and command is None:self.command.append('--stock-budget')
         self.timeout=timeout;self.process:Any=None;self.buffer=b'';self.ident=0
         self.stats:dict[str,Any]=dict(process_starts=0,requests=0,last_child={})
 
@@ -165,5 +173,5 @@ class PipeReads:
 
 
 if __name__=='__main__':
-    if sys.argv[1:]!=['--broker']:raise SystemExit('Read broker requires --broker')
-    serve()
+    if sys.argv[1:] not in (['--broker'],['--broker','--stock-budget']):raise SystemExit('Read broker requires --broker')
+    serve(broker=Broker(client_factory=lambda:protected_client(stock_budget=True)) if '--stock-budget' in sys.argv else None)

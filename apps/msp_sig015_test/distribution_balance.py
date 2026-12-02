@@ -1,6 +1,6 @@
 """Cross-platform FBS balance used only for a diagnostic conclusion."""
 from decimal import Decimal,InvalidOperation
-import json
+import json,time
 from datetime import timedelta
 from typing import Any
 try:
@@ -83,12 +83,15 @@ def source_present(item,e,targets):
         and str(t.get('product_id'))==str(pid) for t in targets)
 
 @diagnostics.traced('sig015','shared_distribution_balance')
-def step(w,item,source,e):
+def step(w,item,source,e,*,monotonic=time.monotonic):
     """Resume a shared signal/article scan. None means waiting, never success.
 
     Each request intent is committed first. Transport errors propagate to the
     signal-wide MCP gate; pure unknown quantities have their own five reads.
     """
+    reads=w.settings.get('distribution_slice_reads',6)
+    if type(reads) is not int or not 1<=reads<=24:raise ValueError('Distribution slice must be 1..24 reads')
+    started=monotonic()
     schema(w.db);sid=source['id'];article=e['catalog']['internal_article']
     row=w.db.execute('SELECT payload_json FROM sig015_distribution_scans WHERE signal_id=? AND article=?',(sid,article)).fetchone()
     state: dict[str,Any]=json.loads(row[0]) if row else dict(rule=RULE,state='reading',index=0,jobs=[dict(kind='catalog')],rows=[],history=[])
@@ -97,7 +100,8 @@ def step(w,item,source,e):
         return dict(state='unknown',confirmed=False,rule=RULE,reason='Source card absent from related catalog',scan=dict(signal_id=sid,article=article))
     if state['state']=='unknown':return dict(state='unknown',confirmed=False,rule=RULE,reason=state['reason'],scan=dict(signal_id=sid,article=article))
     # A bounded slice shares progress among every zero-SKU of the same signal.
-    for _ in range(6):
+    for _ in range(reads):
+        if monotonic()-started>=120:break
         if state['index']>=len(state['jobs']):state['state']='complete';store();break
         ready=next((i for i in range(state['index'],len(state['jobs'])) if not state['jobs'][i].get('next_at') or base.stamp(w.clock())>=base.stamp(state['jobs'][i]['next_at'])),None)
         if ready is None:return None

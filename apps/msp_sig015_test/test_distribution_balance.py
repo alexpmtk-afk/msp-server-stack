@@ -52,6 +52,27 @@ class DistributionFlowTests(unittest.TestCase):
         self.fx.worker.mcp=rpc
         self.fx.worker.real_stocks=lambda item,e:dict(state='not_found')
     def tearDown(self):self.fx.tearDown()
+    def test_larger_bounded_slice_finishes_ready_reads_in_one_cycle(self):
+        self.fx.worker.settings['distribution_slice_reads']=24
+        self.fx.worker.cycle()
+        self.assertEqual(self.fx.f.db.execute("SELECT state FROM sig015_test_items").fetchone()[0],'done')
+        self.assertEqual(self.fx.removes,[])
+        controls=[args for name,args in self.calls if name=='marketplaces_stock_get' and args.get('warehouse_id') and args.get('product_id') in (77,88) and 'offer_id' not in args]
+        self.assertTrue(controls,'Independent Ozon control must not disappear')
+
+    def test_slice_elapsed_budget_yields_without_spending_an_attempt(self):
+        self.fx.worker.cycle()
+        item=dict(self.fx.f.db.execute('SELECT * FROM sig015_test_items LIMIT 1').fetchone())
+        source=dict(self.fx.f.db.execute('SELECT * FROM signals WHERE id=?',(item['signal_id'],)).fetchone())
+        e=self.fx.worker.load_operation(item['item_key'])['before'];times=iter((0,121))
+        before=len(self.calls)
+        self.assertIsNone(balance.step(self.fx.worker,item,source,e,monotonic=lambda:next(times)))
+        self.assertEqual(len(self.calls),before)
+
+    def test_fast_slice_preserves_five_unknown_attempts(self):
+        self.fx.worker.settings['distribution_slice_reads']=24
+        self.test_unknown_quantities_use_five_persisted_attempts_and_keep_raw_unknown()
+
     def finish(self):
         for _ in range(20):
             self.fx.worker.cycle()

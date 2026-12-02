@@ -1,5 +1,6 @@
 """Read-session reuse must preserve independent reads and all write barriers."""
-import importlib.util,unittest,sys,io,json,os
+import importlib.util,unittest,sys,io,json,os,inspect,tempfile
+from unittest import mock
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,14 @@ class FakeClient:
 
 
 class BrokerTests(unittest.TestCase):
+    def test_fast_lane_rejects_changed_sdk_before_import_or_credentials(self):
+        from apps.msp_sig015_test import persistent_reads as p
+        self.assertIn('stock_budget',inspect.signature(p.protected_client).parameters,'Stock budget is not wired into the protected client')
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'client.py';path.write_text("raise AssertionError('Changed SDK was executed')\n")
+            with mock.patch.object(p,'CLIENT',path):
+                with self.assertRaisesRegex(RuntimeError,'Unreviewed'):p.protected_client(stock_budget=True)
+
     def test_existing_page_limit_is_not_bypassed(self):
         from apps.msp_sig015_test.persistent_reads import Broker
         def forbidden():self.fail('Credentials loaded for invalid page size')
@@ -126,6 +135,24 @@ class PipeTests(unittest.TestCase):
 
 
 class RuntimeTransportTests(unittest.TestCase):
+    def test_budget_settings_require_boolean_transport_and_bounded_slice(self):
+        from apps.msp_sig015_test import runtime
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'settings.json'
+            for params in (dict(stock_read_budget='yes'),dict(stock_read_budget=True,persistent_read_transport=False),dict(distribution_slice_reads=True),dict(distribution_slice_reads=25),dict(distribution_slice_reads=0)):
+                path.write_text(json.dumps(params))
+                with self.assertRaises(ValueError):runtime.settings_for(path)
+
+    def test_runtime_passes_stock_budget_to_protected_child(self):
+        from apps.msp_sig015_test import runtime
+        passed=[]
+        class Reader:
+            stats={}
+            def __init__(self,**kwargs):passed.append(kwargs)
+            def close(self):pass
+        with runtime.transport_for(dict(persistent_read_transport=True,stock_read_budget=True),lambda *a:None,reader_factory=Reader):pass
+        self.assertEqual(passed,[dict(stock_budget=True)])
+
     def test_runtime_uses_reused_reads_but_keeps_command_transport(self):
         from apps.msp_sig015_test import runtime
         self.assertTrue(hasattr(runtime,'transport_for'),'Runtime integration is missing')

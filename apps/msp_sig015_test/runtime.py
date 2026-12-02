@@ -36,6 +36,8 @@ DEFAULTS = dict(
     shared_distribution_balance=False,
     daily_result_reuse=False,
     persistent_read_transport=False,
+    stock_read_budget=False,
+    distribution_slice_reads=6,
     available_stock_policy=False,
 )
 READ_TOOLS = frozenset(('marketplaces_stock_get', 'marketplaces_stock_fbo_get', 'stocks_1c', 'marketplaces_dimensions_preview'))
@@ -102,7 +104,7 @@ def transport_for(settings,fallback,*,reader_factory=None):
         try:from .persistent_reads import PipeReads
         except ImportError:from persistent_reads import PipeReads
         reader_factory=PipeReads
-    reader=reader_factory()
+    reader=reader_factory(**(dict(stock_budget=True) if settings.get('stock_read_budget') else {}))
     try:
         def invoke(name,params):
             return unwrap(reader(name,params)) if name in READ_TOOLS else fallback(name,params)
@@ -157,9 +159,11 @@ def settings_for(path):
     settings: dict[str, Any] = dict(DEFAULTS, **supplied)
     if worker.stamp(settings['cutoff']) < worker.stamp(worker.CUTOFF):
         raise ValueError('Cannot move cutoff before owner authorization')
-    for flag in ('enabled', 'test_mode', 'live_mode', 'available_stock_policy', 'mcp_failure_retry', 'shared_distribution_balance', 'daily_result_reuse', 'persistent_read_transport'):
+    for flag in ('enabled', 'test_mode', 'live_mode', 'available_stock_policy', 'mcp_failure_retry', 'shared_distribution_balance', 'daily_result_reuse', 'persistent_read_transport', 'stock_read_budget'):
         if type(settings[flag]) is not bool:
             raise ValueError(flag + ' must be a JSON boolean')
+    if settings['stock_read_budget'] and not settings['persistent_read_transport']:raise ValueError('Stock budget requires protected persistent reads')
+    if type(settings['distribution_slice_reads']) is not int or not 1<=settings['distribution_slice_reads']<=24:raise ValueError('Distribution slice must be 1..24 reads')
     if settings['live_mode']:
         if settings['test_mode'] or not settings['live_cutoff'] or not settings['live_authorization']:
             raise ValueError('LIVE requires explicit cutoff/authorization and TEST disabled')
