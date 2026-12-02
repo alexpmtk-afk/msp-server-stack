@@ -1,6 +1,12 @@
+
 ## Производство SIG-002 — три каталога, 02.12.2026
 
 MSP_PRODUCTION_THREE_CATALOGS_V1_20261202: каноны docs/data-sources/PRODUCTION_CATALOGS.md и PRODUCTION_WOOD_SOURCE_CONTRACT.md. Проверять все три свежих каталога: швейка «ГЗП МП/ОРК 25» (I срок/J комментарий), металл «Загрузка ЛМ/АНТ» (M срок/L комментарий), дерево «МП Загрузка производства ИП Таранов, ИП Шалаев», точная вкладка `Загрузка ` с завершающим пробелом, gid0 (E заказано/G факт/J подтверждённый срок/K комментарий). production_wood_order/v_production_wood в общей SQLite; H только сверка, F raw-only; номера заказа/накладной/желаемого срока/ответственного нет — не выдумывать. Полный исходный grid и координаты сохранять, шаблоны не заказы, содержательную строку без артикула не терять. Недоступное/устаревшее дерево — УТОЧНИТЬ, не отсутствие заказа. Ответ владельца02.12 «пока не кому»: дерево table-only, без ЛС/контактного ожидания и чужих пар сотрудников, с базовой оценкой по трём каталогам и причиной неотправки в карточке. N/исходная дата/история/напоминания/контроль1С неизменны. Только явное авторизованное «Да» разрешает ценовую MCP-команду; «Нет» и молчание без MCP.
+
+## Ручная готовность финансового отчёта —02.12.2026
+
+MSP_MANUAL_REPORT_READINESS_V1_20261202: читать docs/operations/MANUAL_REPORT_READINESS_20261202.md. Telegram/TUI используют установленный readiness.py --report-date YYYY-MM-DD с исходной датой, свежим доказательством отрицательной суммы и тремя сохранёнными проверками. invalid_cost_cells(rows) без доказательства/книги/даты не является полным анализом: NEGATIVE_COST_PROOF_REQUIRED требует штатной проверки, а не утверждения «минус блокирует отчёт». READY_FOR_REPORT_GENERATION не равно доставке, UNKNOWN не ошибка расчёта; вход ничего не отправляет/не переключает/не сбрасывает. Не опираться на старую историю вместо действующей методики.
+
 
 ## Утренние проверки ресурсов МСП
 
@@ -95,6 +101,12 @@ MPSTATS `wb_similar` возвращает **кандидатов**, а не га
 ## МСП Самовыкупы — обязательное уточнение даты события (22.10.2026)
 
 В оценке изменений после появления отзыва **T = дата отзыва** (`review_date`) из `Реестр выкупов/отзывов`, а не `Дата выкупа` (`purchase_date`). Дата покупки остаётся для учёта события и задержки до отзыва, но не запускает сравнение после отзыва. Отсутствует `review_date` — не проводить оценку последствий отзыва; не считать ссылку доказательством опубликованной даты без независимой проверки. Два сценария: новые товары без предыдущих оценок; карточки с низким рейтингом. Следить за **новыми датированными отзывами**, рейтингом, доступными заказами/продажами и другими причинами динамики. Старые результаты, рассчитанные относительно покупки, только подтверждают доступность MPSTATS. Канон: [REVIEW_PUBLICATION_EVENT_MODEL_20261022.md](docs/self-purchases/REVIEW_PUBLICATION_EVENT_MODEL_20261022.md); действующие формулы в `apps/msp_self_analytics/`. Не менять оригинальные исторические документы и не выполнять действий, создающих фиктивные заказы или отзывы.
+
+## Financial report month preflight — owner decision 2026-12-02
+
+Verified return-driven negative COGS: read `docs/operations/VERIFIED_RETURN_COGS_20261202.md`. MSP_VERIFIED_RETURN_COGS_V1_20261202 overrides the old strictly-positive sum condition only for freshly reconciled negative cells of the exact source/cabinet/period. Require the known formula chain, signed net quantities and positive unit costs, independent import readback and matching raw/displayed totals. Zero/missing/error/incomplete data, all other cabinets, three durable checks, raw stability, month rules and approvals remain mandatory. Never clamp the minus, replay sent/uncertain effects or publish private source snapshots. A read-only isolated test is not a real Telegram delivery.
+
+Read `docs/operations/REPORT_MONTH_PREFLIGHT_20261202.md` and the scoped skill `apps/hermes/msp_daily_reports_skill/SKILL.md`. At09:20 Europe/Moscow verify the configured financial workbook's summary K1 against the current month AND year. The owner authorizes only K1's existing dropdown date, with canEdit and independent readback; preserve validation, number format, formulas, neighbors and permissions. This is the sole exception to the financial source's read-only policy, not arbitrary spreadsheet editing. Wrong/unconfirmed month, unsettled data or stale payload blocks financial delivery at09:25 and immediately before sending. Keep all cabinet cost checks, five cost cycles, approval/dedup and image-only forwarding. Owner clarification: on day1 never write K1; expect the previous month/year for yesterday's report and continue normal readiness/cost gates if it matches. If it differs, hold PERIOD_CONFLICT without any selector write. From day2 require and if needed select the current month/year. Do not equate F5/HTTP200 with complete external recalculation. Unknown writes/messages must not be blindly replayed. Keep private workbook locators, credentials and live data out of GitHub. Preserve all unrelated timers and dirty production work; publish in a separate branch/PR, no implicit main merge.
 
 # AGENTS.md
 
