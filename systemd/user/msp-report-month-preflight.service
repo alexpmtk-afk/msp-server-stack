@@ -1,0 +1,13 @@
+[Unit]
+Description=MSP financial report current-month selector preflight
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+EnvironmentFile=/home/hermes/.config/msp-daily-reports.env
+WorkingDirectory=/home/hermes/.local/share/msp-daily-reports
+ExecStart=/home/hermes/.local/share/msp-daily-reports/.venv/bin/python /home/hermes/.local/share/msp-daily-reports/month_preflight.py
+TimeoutStartSec=180
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true

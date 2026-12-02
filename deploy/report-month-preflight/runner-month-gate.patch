@@ -1,0 +1,18 @@
+--- a/runner.py
++++ b/runner.py
+@@ -17,0 +18,4 @@
++
++def check_report_month(root,instant,payload=None):
++ import month_preflight
++ return month_preflight.check(root,instant,payload=payload)
+@@ -160,0 +165,4 @@
++ if local.date().isoformat()>='2026-12-02':
++  try:month=check_report_month(root,instant)
++  except Exception:return {'status':'waiting_month','date':expected,'reason':'MONTH_CHECK_UNAVAILABLE'}
++  if month.get('status')!='READY':return {'status':'waiting_month','date':expected,'reason':month.get('status','UNKNOWN')}
+@@ -287,0 +296,5 @@
++ # An operator may switch the month while rendering/comparison is running.
++ if local.date().isoformat()>='2026-12-02':
++  try:month=check_report_month(root,instant,payload=payload)
++  except Exception:return {'status':'waiting_month','date':expected,'reason':'MONTH_CHECK_UNAVAILABLE'}
++  if month.get('status')!='READY':return {'status':'waiting_month','date':expected,'reason':month.get('status','UNKNOWN')}

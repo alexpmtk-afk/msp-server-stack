@@ -1,0 +1,10 @@
+[Unit]
+Description=Check financial report selected month at 09:20 Moscow
+[Timer]
+OnCalendar=*-*-* 09:20:00 Europe/Moscow
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=true
+Unit=msp-report-month-preflight.service
+[Install]
+WantedBy=timers.target
