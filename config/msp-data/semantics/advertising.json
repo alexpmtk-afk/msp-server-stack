@@ -86,6 +86,23 @@
     "runtime_acceptance": "/home/hermes/.local/share/msp/advertising/daily/installation.json"
   },
   "no_history_replay": true,
+  "daily_mini_report": {
+    "policy": "MSP_ADVERTISING_DAILY_MINI_REPORT_V1_20261202",
+    "owner_authorized": true,
+    "after_existing_daily_analysis": "09:45 Europe/Moscow",
+    "destination_chat_id": "-1002485321031",
+    "destination_thread_id": 758,
+    "current_active_table_status_only": true,
+    "maximum_campaigns": 5,
+    "display_only_near_fraction": 0.9,
+    "proximity_does_not_change_pause_rules": true,
+    "history": "matching verified month/cabinet/campaign/representative SKU; actual 14-day coverage only",
+    "mandatory_quality_catalog_check": true,
+    "delivery": "shared SQLite advertising_effects; claim before sender; exact destination and content readback; unknown no replay",
+    "new_bot_or_timer": false,
+    "model_calls_enabled": false,
+    "reference": "docs/signals/ADVERTISING_DAILY_MINI_REPORT.md"
+  },
   "campaign_tools": {
     "read": "wb_campaign_status",
     "pause": "wb_campaign_pause",
