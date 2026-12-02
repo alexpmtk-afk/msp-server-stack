@@ -22,10 +22,17 @@
   "new_sections": "Include every current documented section; unknown/new sections stay unchecked until a reviewed safe probe exists. Removed sections are omitted from the fresh catalog, not retained as faults.",
   "sections": [
     {
-      "title": "Пауза рекламной кампании WB",
-      "representative_tool": "wb_campaign_pause",
-      "test_kind": "visibility_only_write_operation",
-      "arguments": null
+      "title": "Управление рекламными кампаниями WB",
+      "legacy_title": "Пауза рекламной кампании WB",
+      "representative_tool": "wb_campaign_status",
+      "test_kind": "verified_campaign_read_only",
+      "arguments": "one durable random verified campaign_id per Moscow day",
+      "candidate_source": "latest advertising_daily_observations not older than seven days; exact campaign/cabinet; prefer active; no invented IDs",
+      "vendor_cooldown_seconds": 3600,
+      "preserve_selected_campaign_across_retries": true,
+      "reuse_saved_result_with_original_check_time": true,
+      "uncertain_read_replay_same_day": false,
+      "mutations_forbidden": ["wb_campaign_pause", "wb_campaign_resume"]
     },
     {
       "title": "Остатки и исключения WB/Ozon",
@@ -142,7 +149,7 @@
       "catalog_completeness_unconfirmed": "⚠️"
     },
     "visibility_is_functional_success": false,
-    "no_safe_pause_test": "visible only; do not stop a real campaign; no dry-run in observed schema",
+    "advertising_probe": "functional read through wb_campaign_status, never pause/resume; cached retry shows original check time; does not verify mutation permissions",
     "diagnostics": "actual HTTP/structured error codes; never invent token expiration or echo arbitrary server messages; unresolved root cause explicit",
     "failure_report_after_attempt": 5,
     "intermediate_failure_messages": false,

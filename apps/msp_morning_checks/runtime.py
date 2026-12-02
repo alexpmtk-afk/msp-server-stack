@@ -60,6 +60,13 @@ def load_module(name, path):
 
 
 class ReadOnlyMCP:
+    def campaign_probe_arguments(self, day):
+        from campaign_probe import CampaignProbe
+        adapter = load_module('_morning_campaign_tools', '/home/hermes/.local/share/msp/advertising/campaign_tools.py')
+        self.campaign_day = day
+        self.campaign_probe = CampaignProbe(ROOT / 'advertising-probes', call=adapter.status_campaign)
+        return self.campaign_probe.arguments(day)
+
     def initialize(self):
         module = load_module('_morning_qrsite', HOME / 'plugins/qrsite/client.py')
         self.client = module.Client()
@@ -71,6 +78,8 @@ class ReadOnlyMCP:
     def read(self, name, arguments):
         if name not in READ_TOOLS:
             raise ValueError('Mutation or unreviewed method forbidden')
+        if name == 'wb_campaign_status':
+            return self.campaign_probe.read(self.campaign_day, arguments)
         # A fixed reviewed read allowlist, never Client.call/update or vendor API.
         return self.client.rpc('tools/call', {'name': name, 'arguments': arguments})
 
