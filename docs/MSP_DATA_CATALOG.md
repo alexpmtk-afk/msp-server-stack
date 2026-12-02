@@ -4,6 +4,10 @@ Canonical detailed contract: [MSP_DATA_LAYER.md](MSP_DATA_LAYER.md).
 
 **Заказы покупателей по дням/неделям/месяцам:** читать [общий реестр утверждённых отчётов](data-sources/APPROVED_REPORTS.md). Если QRsite не предоставляет нужные данные, использовать `_01_заказы` через проверенный серверный аккаунт. SQL-каталог `/opt/mcp/data/msp/msp_report_catalog.sqlite3` содержит инструкции и колонки, НЕ копию заказов; бизнес-факты читаются по требованию из конкретных вкладок. Заказы производства и выплаты продавцу — другие показатели.
 
+## Дополнительные производственные каталоги —02.12.2026
+
+В той же SQLite независимо хранятся три производственных каталога: production_sewing_order/v_production_sewing, production_metal_order/v_production_metal, production_wood_order/v_production_wood. Это не заказы покупателей. Полный реестр источников/вкладок/полей/импортов и расписаний: [PRODUCTION_CATALOGS.md](data-sources/PRODUCTION_CATALOGS.md); точный контракт дерева: [PRODUCTION_WOOD_SOURCE_CONTRACT.md](data-sources/PRODUCTION_WOOD_SOURCE_CONTRACT.md). Дерево обновляется отдельным msp-production-wood.timer в07:05 Europe/Moscow; металл/швейку и их время не менять. Установка/живое чтение/следующий календарный проход — отдельные доказательства. Исходные данные и БД в Git не включать.
+
 ## Runtime and source
 
 - Business SQLite: `/opt/mcp/data/msp/msp_data.sqlite3` (not committed to Git).

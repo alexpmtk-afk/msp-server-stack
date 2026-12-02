@@ -1,0 +1,12 @@
+[Unit]
+Description=MSP Wood production daily 07:05 Moscow
+
+[Timer]
+OnCalendar=*-*-* 07:05:00 Europe/Moscow
+Persistent=false
+RandomizedDelaySec=0
+AccuracySec=1s
+Unit=msp-production-wood.service
+
+[Install]
+WantedBy=timers.target
