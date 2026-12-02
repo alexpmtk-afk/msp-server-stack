@@ -1,0 +1,162 @@
+{
+  "rule_id": "MSP_MORNING_MCP_CHECKS_V1_20261130",
+  "schedule": {
+    "time": "06:30",
+    "timezone": "Europe/Moscow",
+    "daily": true,
+    "persistent_catchup": false
+  },
+  "destination": {
+    "chat_id": "-1002485321031",
+    "thread_id": 1214,
+    "title": "Кабинет МП"
+  },
+  "enabled_blocks": [
+    "mcp_marketplaces"
+  ],
+  "direct_marketplace_cabinets_enabled": false,
+  "llm_calls": false,
+  "automatic_repairs": false,
+  "mutations_allowed": false,
+  "catalog_refresh": "authenticated MCP documentation navigation each run; current tools/list when authorized",
+  "new_sections": "Include every current documented section; unknown/new sections stay unchecked until a reviewed safe probe exists. Removed sections are omitted from the fresh catalog, not retained as faults.",
+  "sections": [
+    {
+      "title": "Управление рекламными кампаниями WB",
+      "legacy_title": "Пауза рекламной кампании WB",
+      "representative_tool": "wb_campaign_status",
+      "test_kind": "verified_campaign_read_only",
+      "arguments": "one durable random verified campaign_id per Moscow day",
+      "candidate_source": "latest advertising_daily_observations not older than seven days; exact campaign/cabinet; prefer active; no invented IDs",
+      "vendor_cooldown_seconds": 3600,
+      "preserve_selected_campaign_across_retries": true,
+      "reuse_saved_result_with_original_check_time": true,
+      "uncertain_read_replay_same_day": false,
+      "mutations_forbidden": ["wb_campaign_pause", "wb_campaign_resume"]
+    },
+    {
+      "title": "Остатки и исключения WB/Ozon",
+      "representative_tool": "marketplaces_stock_exceptions_list",
+      "test_kind": "read_only",
+      "arguments": {
+        "marketplace": "wb",
+        "blockid": 3,
+        "limit": 1
+      }
+    },
+    {
+      "title": "Остатки 1С",
+      "representative_tool": "stocks_1c",
+      "test_kind": "read_only",
+      "arguments": {
+        "blockid": 13,
+        "page_size": 1
+      }
+    },
+    {
+      "title": "История остатков",
+      "representative_tool": "stock_1c_history",
+      "test_kind": "read_only",
+      "arguments": {
+        "offer_id": "DON.0270",
+        "blockid": 13,
+        "page_size": 1
+      }
+    },
+    {
+      "title": "Поиск компании",
+      "representative_tool": "marketplaces_blocks",
+      "test_kind": "read_only",
+      "arguments": {
+        "q": "novok",
+        "page_size": 1
+      }
+    },
+    {
+      "title": "Лента заказов wb",
+      "representative_tool": "wb_orders",
+      "test_kind": "read_only",
+      "arguments": {
+        "blockid": 3,
+        "page_size": 1
+      }
+    },
+    {
+      "title": "Обновление цен WB и Ozon",
+      "representative_tool": "marketplaces_prices_preview",
+      "test_kind": "read_only",
+      "arguments": {
+        "marketplace": "wb",
+        "blockid": 3,
+        "items": [
+          {
+            "sku": 2003687287,
+            "old_price": 1000,
+            "discount": 10,
+            "min_price": 800
+          }
+        ]
+      }
+    },
+    {
+      "title": "Обновление размеров и веса WB/Ozon",
+      "representative_tool": "marketplaces_dimensions_preview",
+      "test_kind": "read_only",
+      "arguments": {
+        "offer_id": "DON.0270",
+        "length_cm": 25,
+        "width_cm": 15,
+        "height_cm": 5,
+        "weight_g": 350
+      }
+    },
+    {
+      "title": "Решения Orgobot",
+      "representative_tool": "orgobot_price_decisions_list",
+      "test_kind": "read_only",
+      "arguments": {
+        "limit": 1
+      }
+    }
+  ],
+  "preview_inputs": "synthetic harmless validation inputs, not recommendations/current product data",
+  "auth_401_policy": "one common auth failure; all sections untested, no cascading method calls",
+  "duplicate_protection": "one durable Moscow-day cycle; <=5 claimed attempts; SENDING/ACCEPTED/UNCERTAIN never resent",
+  "block_name": "MCP QR-сайт",
+  "retry": {
+    "max_attempts_total": 5,
+    "delay_seconds_after_failure_completion": 180,
+    "persist_counter_before_launch": true,
+    "stop_after_success": true,
+    "intermediate_failure_messages": false,
+    "final_failure_message_after_attempt": 5,
+    "repeat_old_acceptance": false
+  },
+  "report": {
+    "rule_id": "MSP_MORNING_SUBBLOCK_REPORT_V2_20261130",
+    "supersedes": "old exactly-three-lines/no-section-list report only; retry timing and safety remain",
+    "header": [
+      "block_name",
+      "actual_last_check_date_and_time_moscow"
+    ],
+    "list_every_current_section": true,
+    "catalog_size_is_fixed": false,
+    "row_format": "emoji + current section title; if not successful, dash + evidence-based short cause",
+    "icons": {
+      "READ_OK": "✅",
+      "failed_actual_request": "❌",
+      "not_checked_or_visibility_only": "⚪",
+      "catalog_completeness_unconfirmed": "⚠️"
+    },
+    "visibility_is_functional_success": false,
+    "advertising_probe": "functional read through wb_campaign_status, never pause/resume; cached retry shows original check time; does not verify mutation permissions",
+    "diagnostics": "actual HTTP/structured error codes; never invent token expiration or echo arbitrary server messages; unresolved root cause explicit",
+    "failure_report_after_attempt": 5,
+    "intermediate_failure_messages": false,
+    "success_stops_retries": true,
+    "destination_thread_id": 1214,
+    "long_report": "split on whole rows into <=3900-character parts; verify every part; never truncate or replay uncertain pages",
+    "approved_live_sample_message_id": 1226,
+    "replay_approved_sample": false
+  }
+}

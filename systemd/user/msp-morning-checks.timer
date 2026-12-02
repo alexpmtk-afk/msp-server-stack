@@ -1,0 +1,12 @@
+[Unit]
+Description=MSP morning resource checks at 06:30 Moscow
+
+[Timer]
+OnCalendar=*-*-* 06:30:00 Europe/Moscow
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=msp-morning-checks.service
+
+[Install]
+WantedBy=timers.target
