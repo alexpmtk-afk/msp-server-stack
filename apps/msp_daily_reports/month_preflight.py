@@ -22,6 +22,8 @@ def notify(text):
 
 def check(root,instant,payload=None,*,max_wait=80):
     daily=importlib.import_module('daily')
+    approved=importlib.import_module('report_compare').BOOK
+    if daily.SHEET_ID!=approved:raise ValueError('Configured workbook identity mismatch')
     started=time.monotonic()
     engine=MonthGuard(root,GoogleClient(daily.SHEET_ID),notify)
     while True:

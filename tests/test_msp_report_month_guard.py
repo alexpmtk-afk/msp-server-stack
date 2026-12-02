@@ -2,6 +2,8 @@ import copy,io,json,tempfile,unittest
 from datetime import datetime,date,timedelta
 from pathlib import Path
 from typing import Any
+from types import SimpleNamespace
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 from apps.msp_daily_reports import month_guard as guard
 
@@ -108,6 +110,16 @@ class MonthTests(unittest.TestCase):
 
 
 class TransportTests(unittest.TestCase):
+    def test_runtime_book_identity_mismatch_precedes_any_google_call(self):
+        from apps.msp_daily_reports import month_preflight
+        def module(name):
+            return SimpleNamespace(SHEET_ID='wrong-book') if name=='daily' else SimpleNamespace(BOOK='approved-book')
+        with patch.object(month_preflight.importlib,'import_module',side_effect=module),patch.object(month_preflight,'GoogleClient') as client,patch.object(month_preflight,'MonthGuard') as engine:
+            engine.return_value.step.return_value={'status':'READY'}
+            with self.assertRaises(ValueError):
+                month_preflight.check(Path('.'),datetime.now(guard.MSK))
+            client.assert_not_called()
+
     def client(self)->Any:
         from apps.msp_daily_reports.month_transport import GoogleClient
         client=GoogleClient.__new__(GoogleClient)
