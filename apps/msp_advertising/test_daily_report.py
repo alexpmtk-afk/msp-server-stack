@@ -12,6 +12,21 @@ def item(cid=1,**kw)->dict:
  value=dict(campaign_id=cid,cabinet='LM',expected_blockid=2,status='активна',sku=123,spend=1400,orders_sum=6000,drr=.23);value.update(kw);return value
 
 class ReportTests(unittest.TestCase):
+ def test_quality_freshness_requires_the_last_scheduled_0830_update(self):
+  m=load();assert m
+  import sqlite3
+  from datetime import datetime
+  with tempfile.TemporaryDirectory() as td:
+   root=Path(td);db=root/'mapping.sqlite3'
+   with sqlite3.connect(db) as c:c.execute('CREATE TABLE product_listing(marketplace,store,marketplace_sku,internal_article)')
+   (root/'last-success.json').write_text(json.dumps({'finished_at':'2026-12-02T07:10:00+03:00'}))
+   (root/'last-attempt.json').write_text(json.dumps({'status':'verified','finished_at':'2026-12-02T07:10:00+03:00'}))
+   options={'mapping_db':db,'catalog_root':root,'query_article':lambda article:{'records':[]}}
+   after=m.quality([],'2026-12-02',stamp=datetime.fromisoformat('2026-12-02T10:00:00+03:00'),**options)
+   self.assertFalse(after['fresh'],'A same-day 07:10 import is stale after scheduled 08:30')
+   before=m.quality([],'2026-12-02',stamp=datetime.fromisoformat('2026-12-02T08:00:00+03:00'),**options)
+   self.assertTrue(before['fresh'])
+
  def test_unknown_sku_cannot_form_a_comparable_drr_series(self):
   m=load();assert m
   history=[{'day':'2026-12-10','month':'2026-12','period_verified':True,'items':[item(spend=100,drr=.02,sku=None)]}]

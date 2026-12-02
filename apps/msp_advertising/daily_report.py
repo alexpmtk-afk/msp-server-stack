@@ -39,10 +39,14 @@ def quality_note(records):
 
 def quality(items,day,*,mapping_db=Path('/opt/mcp/data/msp/msp_data.sqlite3'),catalog_root=Path('/opt/mcp/data/msp/defects-feedback'),query_article=None,stamp=None):
     result={'fresh':False,'campaigns':{},'issues':[]};stamp=stamp or datetime.now(MSK)
+    local=stamp.astimezone(MSK);expected=local.replace(hour=8,minute=30,second=0,microsecond=0)
+    if local<expected:expected-=timedelta(days=1)
+    result['expected_update_at_msk']=expected.isoformat()
     try:
         meta=json.loads((catalog_root/'last-success.json').read_text());finished=datetime.fromisoformat(meta['finished_at'])
         result['catalog_finished_at']=meta['finished_at']
-        result['fresh']=finished.tzinfo is not None and finished.astimezone(MSK).date()==date.fromisoformat(day) and finished<=stamp
+        result['fresh']=finished.tzinfo is not None and expected<=finished<=stamp
+        if not result['fresh']:result['issues'].append('quality import older than last scheduled 08:30, or timestamp unconfirmed')
     except (OSError,ValueError,KeyError,TypeError):result['issues'].append('catalog freshness unconfirmed')
     try:
         attempt=json.loads((catalog_root/'last-attempt.json').read_text())
@@ -92,6 +96,7 @@ def build(root,google,snapshots,stamp,core):
     report['quality']=q
     partial=not q['fresh'] or bool(q['issues']) or any(x['issues'] for x in q['campaigns'].values())
     report['quality_summary']='Каталог жалоб: проверка неполная.' if partial else 'Каталог жалоб проверен.'
+    if not q['fresh']:report['quality_summary']='Каталог жалоб: загрузка после плановых 08:30 не подтверждена.'
     for row in report['selected']:
         info=q['campaigns'].get(str(row['cabinet'])+':'+str(row['campaign_id']),{})
         records=info.get('records',[]);start=row.get('baseline_day',day)
