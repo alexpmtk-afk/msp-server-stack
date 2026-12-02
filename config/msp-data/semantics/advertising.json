@@ -1,0 +1,122 @@
+{
+  "policy": "MSP_ADVERTISING_LIVE_V1_20261130",
+  "authorization": "owner-approved-live-new-signals",
+  "marketplace": "wb",
+  "source": {
+    "channel_id": "-1003375632914",
+    "spreadsheet_id": "1vDdSF-2x1O-qSmOhgyPP6mv-og29sxLDHJbsco5uJ-g",
+    "sheet_id": 1533871927,
+    "sheet_title": "Общие данные",
+    "headers": {
+      "campaign_id": "ID РК",
+      "cabinet": "юр.лицо",
+      "status": "статус",
+      "spend": "потратили (импорт)",
+      "orders_amount": "заработали (импорт)",
+      "drr": "ДРР"
+    },
+    "active_statuses": ["активна", "активна, без ФБО"],
+    "paused_status": "отключена временно"
+  },
+  "rules": {
+    "SIG-021": {
+      "title": "Превышен расход по РК",
+      "formula": "ИЛИ(И(ИЛИ(E2=\"активна\";E2=\"активна, без ФБО\");M2>0,1;K2>3000);И(ИЛИ(E2=\"активна\";E2=\"активна, без ФБО\");ЕОШИБКА(M2);K2>2000))",
+      "drr_gt": 0.1,
+      "spend_gt": 3000,
+      "drr_sheet_error_spend_gt": 2000,
+      "output": "D&K"
+    },
+    "SIG-022": {
+      "title": "Аномально высокий ДРР",
+      "formula": "И(ИЛИ(E2=\"активна\";E2=\"активна, без ФБО\");И(M2>0,25;K2>1000))",
+      "drr_gt": 0.25,
+      "spend_gt": 1000,
+      "output": "D&M"
+    }
+  },
+  "pause": {
+    "tool": "wb_campaign_pause",
+    "arguments": ["campaign_id"],
+    "confirmed_status": "paused",
+    "unchanged_status": "unchanged",
+    "unknown_status": "unknown",
+    "mutation_automatic_retries": 0,
+    "unknown_requires_reconciliation": true
+  },
+  "journal": {
+    "snapshots_30d_reference": "docs/data-sources/ADVERTISING_SNAPSHOTS_30D.md",
+    "campaign_tools_reference": "docs/signals/WB_ADVERTISING_MCP_TOOLS.md",
+    "database": "/opt/mcp/data/msp/msp_signal_registry.sqlite3",
+    "entity": "advertising_campaign",
+    "synthetic_sku": false,
+    "preserve_history": true
+  },
+  "delivery": {
+    "owner_chat_id": "-1002485321031",
+    "owner_thread_id": 758,
+    "comment_exact_source": true,
+    "header": "Сигнал: {title}",
+    "group_by": ["marketplace", "cabinet", "campaign_id"],
+    "metrics": ["spend", "drr", "orders_amount"],
+    "orders_amount_label": "Сумма заказов по таблице"
+  },
+  "daily_analysis": {
+    "policy": "MSP_ADVERTISING_DAILY_V1_20261201",
+    "owner_authorized": true,
+    "schedule": "09:45",
+    "timezone": "Europe/Moscow",
+    "source": "source",
+    "selector_cell": "S1",
+    "selector_month": "month_of_yesterday_in_Europe_Moscow",
+    "selector_write_scope": "only_S1_approved_dropdown_value_then_readback",
+    "require_import_period_match": true,
+    "continue_observation_after_pause": true,
+    "observe_all_campaign_statuses": true,
+    "numeric_rules": ["SIG-021", "SIG-022"],
+    "daily_error_drr_policy": "exclude_from_DRR_analysis_preserve_campaign_and_raw",
+    "acceptable": "neither_numeric_signal_predicate_is_true",
+    "acceptable_does_not_mean": "DRR_is_greater_than_zero",
+    "triggered_active_action": "shared_once_only_pause_engine_then_observe",
+    "acceptable_paused_action": "recovered_candidate_observation_only",
+    "resume_enabled": false,
+    "shared_campaign_journal_and_lock": true,
+    "synthetic_telegram_signal": false,
+    "model_calls_enabled": false,
+    "runtime_acceptance": "/home/hermes/.local/share/msp/advertising/daily/installation.json"
+  },
+  "no_history_replay": true,
+  "daily_mini_report": {
+    "policy": "MSP_ADVERTISING_DAILY_MINI_REPORT_V1_20261202",
+    "owner_authorized": true,
+    "after_existing_daily_analysis": "09:45 Europe/Moscow",
+    "destination_chat_id": "-1002485321031",
+    "destination_thread_id": 758,
+    "current_active_table_status_only": true,
+    "maximum_campaigns": 5,
+    "display_only_near_fraction": 0.9,
+    "proximity_does_not_change_pause_rules": true,
+    "history": "matching verified month/cabinet/campaign/representative SKU; actual 14-day coverage only",
+    "mandatory_quality_catalog_check": true,
+    "delivery": "shared SQLite advertising_effects; claim before sender; exact destination and content readback; unknown no replay",
+    "new_bot_or_timer": false,
+    "model_calls_enabled": false,
+    "reference": "docs/signals/ADVERTISING_DAILY_MINI_REPORT.md"
+  },
+  "campaign_tools": {
+    "read": "wb_campaign_status",
+    "pause": "wb_campaign_pause",
+    "resume": "wb_campaign_resume",
+    "new_adapter": "apps/msp_advertising/campaign_tools.py",
+    "required_remote_arguments": ["campaign_id"],
+    "optional_remote_arguments": ["qrsite_scope"],
+    "scope_ids_are_not_marketplace_blockid": true,
+    "resume_requires_explicit_business_authorization_and_durable_claim": true,
+    "new_adapter_automatic_retries": 0,
+    "morning_probe": "wb_campaign_status only; one durable verified random ID/day; cached retries keep original time; vendor budget preserved",
+    "automatic_resume_enabled": false
+  },
+  "no_automatic_resume": true,
+  "model_calls_enabled": false,
+  "live_acceptance_separate": true
+}

@@ -66,12 +66,15 @@ class SignalSkillContractTests(unittest.TestCase):
         self.assertIn('НЕ поднимать цену', out[1])
         self.assertIn('недостаточно данных', out[2])
 
-    def test_all_six_reviewed_types_covered_and_no_real_action(self):
+    def test_all_six_types_covered_with_narrow_advertising_authorization(self):
         skill=SKILL.read_text(encoding='utf-8')
         for sig in ('SIG-002','SIG-016','SIG-015','SIG-021','SIG-022','SIG-032'):
             self.assertIn(sig,skill)
             self.assertIn(sig,RULES.read_text(encoding='utf-8'))
-        self.assertIn('Фактические действия на маркетплейсах отключены',skill)
+        self.assertIn('Для рекламыSIG021/022 действует отдельное разрешение30.11.2026',skill)
+        self.assertIn('Цены/остатки/размеры в рекламном маршруте не менять',skill)
+        self.assertIn('только paused',skill)
+        self.assertIn('отключена временно',skill)
         self.assertIn('Не отправляй повторные уведомления',skill)
 
     def test_installer_does_not_restart_services_or_read_secrets(self):

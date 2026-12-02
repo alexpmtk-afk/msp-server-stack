@@ -1,5 +1,9 @@
 # MSP signal notifications — simulation only
 
+## Реклама: отдельный боевой исполнитель30.11.2026
+
+Разделы ниже описывают исторический пассивный симулятор. Для новых SIG-021/022 он не владеет результатом после включения `advertising/settings.json` enabled/live: обработчик `apps/msp_advertising` ведёт единый журнал, сверяет таблицу, ставит на паузу черезMCP, после paused обновляет точный статус и отправляет итог758 + комментарий оригиналу. Канон [ADVERTISING_WORKFLOW.md](ADVERTISING_WORKFLOW.md). Не выдавать прежнюю имитацию за фактическую паузу, не переигрывать историю и не менять другие типы.
+
 Scope: the **six** partially reviewed signal types `SIG-002`, `SIG-016`,
 `SIG-015`, `SIG-021`, `SIG-022`, `SIG-032`.
 
