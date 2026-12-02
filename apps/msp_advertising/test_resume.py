@@ -173,6 +173,8 @@ class ResumeTests(unittest.TestCase):
                                      self.config,clock=lambda:self.stamp,resume=resume)
         result=daily.run()
         self.assertEqual(result['resume']['counts'].get('resumed'),1)
+        observed=self.store.rows('SELECT reason FROM advertising_daily_observations')[0]
+        self.assertNotIn('never automatic resume',observed['reason'])
         daily.run();self.assertEqual(len(self.calls),1)
 
     def test_production_entry_forwards_the_recovery_stage_not_just_enabled_flag(self):

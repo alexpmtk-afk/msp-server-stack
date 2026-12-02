@@ -183,7 +183,9 @@ class DailyWorker:
         classification = classify(snapshot)
         if classification['assessment'] == 'acceptable' and snapshot['status'] not in e.ACTIVE:
             classification = dict(classification, assessment='recovered_candidate',
-                                  reason='acceptable while paused; observation only, never automatic resume')
+                                  reason=('acceptable while paused; owned-pause list evaluated after complete inventory'
+                                          if self.config.get('resume_enabled') is True else
+                                          'acceptable while paused; observation only, never automatic resume'))
         cid = snapshot.get('campaign_id')
         valid_cid = cid if type(cid) is int and 1 <= cid <= 9223372036854775807 else None
         identity = dumps([snapshot.get('expected_blockid'), snapshot.get('cabinet'), cid])
