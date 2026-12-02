@@ -11,7 +11,7 @@ import json
 import os
 import sqlite3
 import subprocess
-from contextlib import closing
+from contextlib import closing,contextmanager
 from typing import Any
 from pathlib import Path
 
@@ -35,6 +35,7 @@ DEFAULTS = dict(
     mcp_failure_retry=True,
     shared_distribution_balance=False,
     daily_result_reuse=False,
+    persistent_read_transport=False,
     available_stock_policy=False,
 )
 READ_TOOLS = frozenset(('marketplaces_stock_get', 'marketplaces_stock_fbo_get', 'stocks_1c', 'marketplaces_dimensions_preview'))
@@ -91,6 +92,24 @@ def real_mcp(name, params, *, run=None):
         raise RuntimeError(('MCP access denied HTTP' if safe_status in ('401','403') else 'MCP read failed HTTP')+safe_status if safe_status else 'MCP read unavailable: ' + type(exc).__name__) from None
 
 
+@contextmanager
+def transport_for(settings,fallback,*,reader_factory=None):
+    """Share protected reads in this worker; commands retain their existing path."""
+    if not settings.get('persistent_read_transport'):
+        yield fallback,None
+        return
+    if reader_factory is None:
+        try:from .persistent_reads import PipeReads
+        except ImportError:from persistent_reads import PipeReads
+        reader_factory=PipeReads
+    reader=reader_factory()
+    try:
+        def invoke(name,params):
+            return unwrap(reader(name,params)) if name in READ_TOOLS else fallback(name,params)
+        yield invoke,reader.stats
+    finally:reader.close()
+
+
 def telegram_api(settings, method, params):
     if method not in ('sendMessage', 'editMessageText', 'editMessageReplyMarkup'):
         raise ValueError('Telegram method outside result-only scope')
@@ -138,7 +157,7 @@ def settings_for(path):
     settings: dict[str, Any] = dict(DEFAULTS, **supplied)
     if worker.stamp(settings['cutoff']) < worker.stamp(worker.CUTOFF):
         raise ValueError('Cannot move cutoff before owner authorization')
-    for flag in ('enabled', 'test_mode', 'live_mode', 'available_stock_policy', 'mcp_failure_retry', 'shared_distribution_balance', 'daily_result_reuse'):
+    for flag in ('enabled', 'test_mode', 'live_mode', 'available_stock_policy', 'mcp_failure_retry', 'shared_distribution_balance', 'daily_result_reuse', 'persistent_read_transport'):
         if type(settings[flag]) is not bool:
             raise ValueError(flag + ' must be a JSON boolean')
     if settings['live_mode']:
@@ -223,10 +242,13 @@ def main(argv=None, *, clock=worker.now):
                 kwargs['journal'] = GoogleJournal(db, action_column='J')
                 kwargs['real_stocks'] = RealStocksReader().lookup
                 kwargs['mapping_reader'] = MasterMappingReader()
-            instance = cls(db, catalog, settings, transport,
-                lambda method, params: telegram_api(settings, method, params),
-                lambda source: parent_for(source, settings['archive_db']), registry, clock=clock, **kwargs)
-            print(worker.js(instance.cycle()))
+            with transport_for(settings,transport) as (active_transport,read_stats):
+                instance = cls(db, catalog, settings, active_transport,
+                    lambda method, params: telegram_api(settings, method, params),
+                    lambda source: parent_for(source, settings['archive_db']), registry, clock=clock, **kwargs)
+                result:Any=instance.cycle()
+                if read_stats is not None:result['read_transport']=read_stats
+                print(worker.js(result))
     return 0
 
 
