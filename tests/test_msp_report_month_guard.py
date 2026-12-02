@@ -97,6 +97,24 @@ class MonthTests(unittest.TestCase):
         self.client.value=serial(date(2026,12,1))
         self.assertEqual(self.engine().step(self.now.replace(day=1))['status'],'PERIOD_CONFLICT')
 
+    def test_first_day_keeps_previous_month_and_allows_fresh_report(self):
+        for day in (date(2026,12,1),date(2027,1,1),date(2028,3,1)):
+            with self.subTest(day=day):
+                now=datetime.combine(day,self.now.timetz())
+                previous=day-timedelta(days=1)
+                client=FakeClient();client.value=serial(previous.replace(day=1));client.edit=True
+                client.capture=lambda client=client,previous=previous:{'selector':client.read_cell(),'summary':[['summary']],'plan_cells':{'B1':previous.strftime('%d.%m.%Y'),'B4':'100','B14':'50'}}
+                notices=[]
+                engine=guard.MonthGuard(self.root/day.isoformat(),client,lambda text:notices.append(text) or {'message_id':7})
+                self.assertEqual(engine.step(now)['status'],'WAITING_STABILITY')
+                self.assertEqual(engine.step(now+timedelta(seconds=6))['status'],'READY')
+                self.assertEqual(client.writes,[]);self.assertEqual(notices,[])
+
+    def test_first_day_never_corrects_even_a_wrong_selector(self):
+        self.client.edit=True;self.client.value=serial(date(2026,10,1))
+        self.assertEqual(self.engine().step(self.now.replace(day=1))['status'],'PERIOD_CONFLICT')
+        self.assertEqual(self.client.writes,[])
+
     def test_uncertain_notification_is_not_replayed(self):
         calls=[]
         def failure(text):calls.append(text);raise TimeoutError()

@@ -47,7 +47,7 @@ class MonthGuard:
 
     def step(self,instant,payload=None,allow_write=True):
         if instant.tzinfo is None:raise ValueError('Aware business time required')
-        local=instant.astimezone(MSK);day=local.date();target=day.replace(day=1)
+        local=instant.astimezone(MSK);day=local.date();target=(day-timedelta(days=1)).replace(day=1)
         self.root.mkdir(mode=0o700,parents=True,exist_ok=True)
         with (self.root/'month.lock').open('a') as lock:
             try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -77,6 +77,8 @@ class MonthGuard:
                 if observed!=target:
                     state.setdefault('original_month',observed.strftime('%Y-%m'))
                     state['mismatch_detected']=True
+                    if day.day==1:
+                        return blocked('PERIOD_CONFLICT','Сегодня первое число: K1 не переключаем. Для вчерашнего отчёта нужен прошлый месяц; выбран другой период.')
                     if state.get('write',{}).get('status') in ('sending','uncertain'):
                         return blocked('WRITE_UNCERTAIN','Исход прежней записи неизвестен; повторная запись не выполняется.')
                     if not allow_write:return blocked('MONTH_CHANGED_DURING_REPORT','Месяц изменён во время формирования; требуется новый снимок.')
@@ -105,9 +107,7 @@ class MonthGuard:
                     state['settle_after']=local.timestamp()+SETTLE_SECONDS
                     state.pop('candidate',None);save()
                 if state.get('mismatch_detected'):
-                    notice('month_selected',f'⚠️ В K1 финансового отчёта был выбран {state["original_month"]}, а нужен текущий {target:%Y-%m}. Сейчас текущий месяц подтверждён чтением. Проверяю обновление расчётов; фотография будет отправлена только после свежего снимка и проверки себестоимости всех кабинетов.')
-                if day.day==1:
-                    return blocked('PERIOD_CONFLICT','Сегодня первое число: текущий месяц и месяц вчерашнего отчёта различаются. Сравнение разных месяцев запрещено; нужен отдельный порядок первого числа.')
+                    notice('month_selected',f'⚠️ В K1 финансового отчёта был выбран {state["original_month"]}, а для отчёта нужен {target:%Y-%m}. Сейчас нужный месяц подтверждён чтением. Проверяю обновление расчётов; фотография будет отправлена только после свежего снимка и проверки себестоимости всех кабинетов.')
                 capture=self.client.capture()
                 atomic(self.root/(day.isoformat()+'.pending.json'),{'rule':RULE,'read_at':local.isoformat(),'status':'UNVERIFIED','month':target.isoformat(),'capture':capture})
                 if month(capture['selector']['serial'])!=target:return done('MONTH_CHANGED_DURING_READ')
