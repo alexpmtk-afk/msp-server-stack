@@ -12,6 +12,21 @@ def item(cid=1,**kw)->dict:
  value=dict(campaign_id=cid,cabinet='LM',expected_blockid=2,status='активна',sku=123,spend=1400,orders_sum=6000,drr=.23);value.update(kw);return value
 
 class ReportTests(unittest.TestCase):
+ def test_source_failure_after_confirmed_resume_does_not_hide_the_command_outcome(self):
+  m=load();assert m
+  report={'day':'2026-12-03','unavailable':True,'resume':{'items':[{'status':'resumed','campaign_id':21,'cabinet':'LM','before_drr':.3,'drr':.09,'google_verified':False}]}}
+  text=m.render(report)
+  self.assertIn('РК 21',text);self.assertIn('Возобновлена',text)
+  self.assertIn('Статус таблицы не подтверждён',text)
+
+ def test_daily_report_reports_owned_resume_outcomes_without_claiming_unknown_success(self):
+  m=load();assert m
+  report=m.analyse([item()],[],day='2026-12-02',month='2026-12')
+  report['resume']={'counts':{'resumed':1,'unknown':1},'items':[{'status':'resumed','campaign_id':21,'cabinet':'LM','before_drr':.3,'drr':.09,'google_verified':True},{'status':'unknown','campaign_id':22,'cabinet':'LM'}]}
+  text=m.render(report)
+  self.assertIn('РК 21',text);self.assertIn('30.0% → 9.0%',text)
+  self.assertIn('РК 22',text);self.assertIn('неизвестен',text)
+
  def test_quality_freshness_requires_the_last_scheduled_0830_update(self):
   m=load();assert m
   import sqlite3

@@ -2,6 +2,7 @@
 from contextlib import closing
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import sqlite3
@@ -77,6 +78,37 @@ def extract_row(data, campaign_id, cabinet_blocks):
     result['drr_error'] = at(row, indices['drr']).get('effectiveValue', {}).get('errorValue')
     result['drr_formula'] = at(row, indices['drr']).get('userEnteredValue', {}).get('formulaValue')
     result['expected_blockid'] = cabinet_blocks.get(result['cabinet'])
+    # Keep the exact pause-time comparison base for owner-authorized recovery.
+    # An absent/error selector stays unknown; never infer it from today's date.
+    from datetime import date, timedelta
+    result['analysis_month'] = None
+    selected = None
+    serial = effective(at(rows[0], 18))
+    if isinstance(serial, (int, float)) and not isinstance(serial, bool) and math.isfinite(serial) and serial == int(serial) and 1 <= serial <= 2958465:
+        selected = date(1899, 12, 30) + timedelta(days=int(serial))
+        if selected.day == 1:
+            result['analysis_month'] = selected.strftime('%Y-%m')
+    def named(title):
+        return at(row, header.index(title)) if header.count(title) == 1 else {}
+    result['sku'] = effective(named('sku (импорт)'))
+    result['import_status'] = effective(named('контроль статуса'))
+    result['fbo_available'] = effective(named('наличие ФБО'))
+    controls = ('комментарии ', 'комментарии')
+    result['resume_controls'] = ({title: effective(named(title)) for title in controls}
+                                 if all(header.count(title) == 1 and 'errorValue' not in named(title).get('effectiveValue', {}) for title in controls)
+                                 else None)
+    result['analysis_period_verified'] = False
+    imports = [s for s in data.get('sheets', []) if s.get('properties', {}).get('sheetId') == 2008568058 and s['properties'].get('title') == 'ТТ_Импорт']
+    if result['analysis_month'] and selected is not None and len(imports) == 1 and len(imports[0].get('data', [])) == 1:
+        imported = imports[0]['data'][0]
+        tt = imported.get('rowData', [])
+        cells = [at(tt[0], k) for k in (3, 4, 6, 12, 13)] if tt else []
+        override = at(tt[1], 6) if len(tt) > 1 else {}
+        prefix = ('янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек')[selected.month-1]+'-'+str(selected.year)[-2:]
+        result['analysis_period_verified'] = (not imported.get('startRow', 0) and not imported.get('startColumn', 0)
+            and len(cells) == 5 and not any('errorValue' in c.get('effectiveValue', {}) for c in [*cells, override])
+            and effective(cells[2]) == serial and effective(override) in (None, '', serial)
+            and [effective(c) for c in cells] == [prefix+' Затраты, ₽.', prefix+' Заказов на сумму, ₽.', serial, prefix+' Затраты, ₽.', prefix+' Заказов на сумму, ₽.'])
     return result
 
 
@@ -144,10 +176,10 @@ class Google:
     def snapshot(self, campaign_id):
         # Grid effectiveValue is unformatted and distinguishes actual errorValue
         # from stringValue; userEnteredValue preserves formulas independently.
-        params = {'ranges': "'Общие данные'", 'fields': 'spreadsheetId,sheets(properties(sheetId,title),data(startRow,startColumn,rowData(values(effectiveValue,userEnteredValue,formattedValue,numberFormat))))'}
+        params = {'ranges': ["'Общие данные'", "'ТТ_Импорт'!A1:S2"], 'fields': 'spreadsheetId,sheets(properties(sheetId,title),data(startRow,startColumn,rowData(values(effectiveValue,userEnteredValue,formattedValue,numberFormat))))'}
         # numberFormat lives under effectiveFormat, not CellData directly.
         params['fields'] = params['fields'].replace(',numberFormat', ',effectiveFormat(numberFormat)')
-        url = 'https://sheets.googleapis.com/v4/spreadsheets/' + BOOK + '?' + urllib.parse.urlencode(params)
+        url = 'https://sheets.googleapis.com/v4/spreadsheets/' + BOOK + '?' + urllib.parse.urlencode(params,doseq=True)
         data = self.request(url, self.readonly_headers())
         if data.get('spreadsheetId', BOOK) != BOOK:
             raise ValueError('Workbook identity mismatch')

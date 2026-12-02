@@ -78,8 +78,8 @@
     "acceptable": "neither_numeric_signal_predicate_is_true",
     "acceptable_does_not_mean": "DRR_is_greater_than_zero",
     "triggered_active_action": "shared_once_only_pause_engine_then_observe",
-    "acceptable_paused_action": "recovered_candidate_observation_only",
-    "resume_enabled": false,
+    "acceptable_paused_action": "owned_confirmed_pause_list_only; comparable strict DRR improvement and both old predicates false",
+    "resume_enabled": true,
     "shared_campaign_journal_and_lock": true,
     "synthetic_telegram_signal": false,
     "model_calls_enabled": false,
@@ -114,9 +114,25 @@
     "resume_requires_explicit_business_authorization_and_durable_claim": true,
     "new_adapter_automatic_retries": 0,
     "morning_probe": "wb_campaign_status only; one durable verified random ID/day; cached retries keep original time; vendor budget preserved",
-    "automatic_resume_enabled": false
+    "automatic_resume_enabled": true
   },
-  "no_automatic_resume": true,
+  "owned_resume": {
+    "policy": "MSP_ADVERTISING_OWNED_RESUME_V1_20261202",
+    "reference": "docs/signals/ADVERTISING_OWNED_RESUME.md",
+    "owner_authorized": true,
+    "scope": "new confirmed own performance pauses after persisted resume_authorized_at only",
+    "initial_watchlist": "empty; never import existing paused campaigns or manual tests",
+    "watch_table": "advertising_resume_watch in the existing shared registry",
+    "admission": "exact campaign/cabinet; own paused MCP receipt plus verified Google status",
+    "metrics": "same verified month/year/base/SKU; strictly lower numeric DRR; positive orders; nondecreasing cumulative spend; neither old numeric pause predicate true",
+    "manual_or_product_hold": "never override; preserve original active/active-without-FBO mode",
+    "command": "one durable resume:episode_id before wb_campaign_resume; no unknown replay",
+    "vendor_budget": "same probe.lock and vendor-BLOCK.json as morning advertising probe; deferred candidates wait for next daily pass",
+    "google": "only after exact resumed or active/changed:false; one original active mode cell and readback",
+    "delivery": "outcomes in existing daily mini-report 758, not another scheduled sender",
+    "runtime_acceptance": "/home/hermes/.local/share/msp/advertising/daily/owned-resume-acceptance-20261202.json"
+  },
+  "no_automatic_resume_outside_owned_list": true,
   "model_calls_enabled": false,
   "live_acceptance_separate": true
 }

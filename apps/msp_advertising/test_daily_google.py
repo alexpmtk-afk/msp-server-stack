@@ -37,6 +37,19 @@ class Fake:
   return copy.deepcopy(self.data)
 
 class PeriodTests(unittest.TestCase):
+ def test_resume_write_restores_exact_original_active_mode_without_touching_import(self):
+  m=load_adapter();io=load_io();assert m is not None and io is not None
+  self.assertTrue(hasattr(m.PeriodGoogle,'apply_resume'),'period guarded resume status writer missing')
+  data=grid();data['sheets'][0]['data'][0]['rowData'][1]['values'][2]=cell('отключена временно')
+  fake=Fake(data);g=m.PeriodGoogle(io.Google({'LM':2},request=fake,headers={},writer_headers=lambda:{}),io,sleep=lambda _:None)
+  g.expected=(2026,11);g.data=data
+  before=g.snapshot(21);g.apply_resume(21,before,'активна, без ФБО')
+  update=fake.writes[0]['requests'][0]['updateCells']
+  self.assertEqual(update['range'],{'sheetId':1533871927,'startRowIndex':1,'endRowIndex':2,'startColumnIndex':2,'endColumnIndex':3})
+  self.assertEqual(update['rows'],[{'values':[{'userEnteredValue':{'stringValue':'активна, без ФБО'}}]}])
+  self.assertEqual(data['sheets'][0]['data'][0]['rowData'][1]['values'][3],cell('активна'))
+  with self.assertRaises(ValueError):g.apply_resume(21,before,'отключена')
+
  def test_archive_failure_does_not_unverify_confirmed_s1_change(self):
   import sqlite3
   m=load_adapter();io=load_io();assert m is not None and io is not None

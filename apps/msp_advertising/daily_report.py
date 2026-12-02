@@ -89,8 +89,9 @@ def build(root,google,snapshots,stamp,core):
     day=stamp.astimezone(MSK).date().isoformat()
     if core.get('status')!='completed':return {'day':day,'unavailable':True,'core_status':core.get('status')}
     try:items,history,meta=context(root,google,snapshots,stamp)
-    except Exception as exc:return {'day':day,'unavailable':True,'source_error_type':type(exc).__name__}
+    except Exception as exc:return {'day':day,'unavailable':True,'source_error_type':type(exc).__name__,'resume':core.get('resume',{})}
     report=analyse(items,history,day=day,month=meta['month']);report.update(source_context=meta,source_items=items)
+    if core.get('resume'):report['resume']=core['resume']
     try:q=quality(items,day,stamp=stamp)
     except Exception as exc:q={'fresh':False,'issues':['quality unavailable: '+type(exc).__name__],'campaigns':{}}
     report['quality']=q
@@ -243,9 +244,24 @@ def analyse(items,history,*,day,month):
             'selected':selected[:5],'other_attention':max(0,len(selected)-5),'history_days':span,'status_conflicts':conflicts,
             'all_known_low_spend':bool(active) and len(known_spends)==active and max(known_spends)<NEAR_RATIO*min(s for _,s in RULES)}
 
+def recovery_lines(recovery):
+    lines=[]
+    outcomes=[r for r in recovery.get('items',[]) if r.get('status') not in ('held','observed')]
+    for row in outcomes[:3]:
+        label=str(CABINETS.get(row['cabinet'],row['cabinet']))+' · РК '+str(row['campaign_id'])
+        if row['status']=='resumed':
+            text='Возобновлена: '+label+f"; ДРР {row['before_drr']*100:.1f}% → {row['drr']*100:.1f}%."
+            if not row.get('google_verified'):text+=' Статус таблицы не подтверждён.'
+        elif row['status']=='already_active':text='Уже активна в WB: '+label+'; повторного запуска не было.'
+        elif row['status']=='unknown':text='Исход запуска неизвестен: '+label+'; автоматического повтора нет.'
+        else:text='Запуск не подтверждён: '+label+'; причина сохранена в журнале.'
+        lines.append(text)
+    if len(outcomes)>3:lines.append('Остальные результаты возобновления — в журнале: '+str(len(outcomes)-3)+'.')
+    return lines
+
 def render(report):
     title='Реклама · '+date.fromisoformat(report['day']).strftime('%d.%m.%Y')
-    if report.get('unavailable'):return title+'\nНе удалось подтвердить данные для анализа. Выводов по эффективности нет; автоматические правила не изменены.'
+    if report.get('unavailable'):return '\n'.join([title,'Не удалось подтвердить данные для анализа. Выводов по эффективности нет; автоматические правила не изменены.',*recovery_lines(report.get('resume',{}))])
     lines=[title]
     if not report['selected'] and report['all_known_low_spend']:lines.append('По проверенным расходам условия паузы пока не достигнуты; наблюдаем поступление заказов.')
     for row in report['selected']:
@@ -266,7 +282,11 @@ def render(report):
     if report['status_conflicts']:lines.append('Оценка неполна: у '+str(report['status_conflicts'])+' РК спорный статус; они не включены в список.')
     if report['history_days']<14:lines.append('Сопоставимая история за 14 дней ещё не накоплена.')
     if report.get('quality_summary'):lines.append(report['quality_summary'])
+    lines.extend(recovery_lines(report.get('resume',{})))
     lines.append('Месячные показатели '+report['month'][5:]+'.'+report['month'][:4]+'; статусы по таблице.')
     text='\n'.join(lines)
-    if len(text)>3900:raise ValueError('Mini-report exceeds one Telegram message')
+    if len(text)>3900:
+        if report['selected']:
+            return render(dict(report,selected=report['selected'][:-1],other_attention=report['other_attention']+1))
+        raise ValueError('Mini-report exceeds one Telegram message')
     return text

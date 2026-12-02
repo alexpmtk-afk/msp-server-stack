@@ -47,9 +47,9 @@ class ProductionTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as td:
    root=Path(td)/'daily';base=Path(td)/'base';root.mkdir();base.mkdir()
    files={};dependencies={}
-   for name in ('daily.py','daily_google.py','daily_entry.py','engine.py','settings.json','snapshots.py','daily_report.py'):
+   for name in ('daily.py','daily_google.py','daily_entry.py','engine.py','settings.json','snapshots.py','daily_report.py','resume.py'):
     (root/name).write_text(name);files[name]=hashlib.sha256(name.encode()).hexdigest()
-   for name in ('engine.py','integrations.py','mcp.py'):
+   for name in ('engine.py','integrations.py','mcp.py','campaign_tools.py'):
     (base/name).write_text(name);dependencies[name]=hashlib.sha256(name.encode()).hexdigest()
    manifest={'files':files,'base_dependencies':dependencies};(root/'manifest.json').write_text(json.dumps(manifest))
    self.assertEqual(m.verify_manifest(root,base),manifest)
