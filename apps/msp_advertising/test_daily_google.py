@@ -37,6 +37,31 @@ class Fake:
   return copy.deepcopy(self.data)
 
 class PeriodTests(unittest.TestCase):
+ def test_archive_failure_does_not_unverify_confirmed_s1_change(self):
+  import sqlite3
+  m=load_adapter();io=load_io();assert m is not None and io is not None
+  fake=Fake(grid())
+  def failure(*args):raise OSError('fixture archive storage unavailable')
+  g=m.PeriodGoogle(io.Google({'LM':2},request=fake,headers={},writer_headers=lambda:{}),io,sleep=lambda _:None,on_verified=failure)
+  with tempfile.TemporaryDirectory() as td:
+   p=Path(td)/'db';io.e.Store.initialize(p)
+   with self.assertRaises(OSError):g.prepare_period((2026,12),io.e.Store(p),'2026-12-02')
+   with sqlite3.connect(p) as c:self.assertEqual(c.execute("SELECT state FROM advertising_effects WHERE kind='google_period'").fetchone()[0],'verified')
+   self.assertEqual(len(fake.writes),1)
+
+ def test_verified_period_archives_exact_checked_grid_before_returning(self):
+  import inspect
+  m=load_adapter();io=load_io();assert m is not None and io is not None
+  self.assertIn('on_verified',inspect.signature(m.PeriodGoogle).parameters)
+  captured=[];fake=Fake(grid())
+  def save(data,target):captured.append((data,target));return {'saved':True}
+  g=m.PeriodGoogle(io.Google({'LM':2},request=fake,headers={}),io,sleep=lambda _:None,on_verified=save)
+  with tempfile.TemporaryDirectory() as td:
+   p=Path(td)/'db';io.e.Store.initialize(p)
+   r=g.prepare_period((2026,11),io.e.Store(p),'2026-12-01')
+   self.assertEqual(len(captured),1);self.assertEqual(captured[0],(g.data,(2026,11)))
+   self.assertEqual(r['snapshot_30d'],{'saved':True});self.assertEqual(fake.writes,[])
+
  def test_valid_existing_month_is_stable_and_never_written(self):
   m=load_adapter();self.assertIsNotNone(m,'Period-aware advertising reader is missing')
   assert m is not None

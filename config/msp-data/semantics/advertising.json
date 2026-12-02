@@ -45,6 +45,7 @@
     "unknown_requires_reconciliation": true
   },
   "journal": {
+    "snapshots_30d_reference": "docs/data-sources/ADVERTISING_SNAPSHOTS_30D.md",
     "campaign_tools_reference": "docs/signals/WB_ADVERTISING_MCP_TOOLS.md",
     "database": "/opt/mcp/data/msp/msp_signal_registry.sqlite3",
     "entity": "advertising_campaign",

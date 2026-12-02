@@ -12,8 +12,9 @@ class PeriodError(ValueError):
     pass
 
 class PeriodGoogle:
-    def __init__(self, base, io, sleep=time.sleep):
+    def __init__(self, base, io, sleep=time.sleep, on_verified=None):
         self.base,self.io,self.sleep=base,io,sleep
+        self.on_verified=on_verified
         self.expected=None
         self.data=None
 
@@ -118,6 +119,8 @@ class PeriodGoogle:
                 store.event(None,None,None,'daily_period_verified',dict(receipt,run_key=run_key))
                 if current!=serial:
                     store.receipt('daily-month:'+str(run_key),'verified',receipt)
+                if self.on_verified is not None:
+                    receipt['snapshot_30d']=self.on_verified(self.data,self.expected)
                 return receipt
             previous=digest
             self.sleep(3)

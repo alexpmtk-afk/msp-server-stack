@@ -1,4 +1,5 @@
 import importlib.util,json,unittest,tempfile,sqlite3,hashlib,types
+from unittest.mock import patch
 from datetime import datetime
 from pathlib import Path
 ROOT=Path(__file__).parent
@@ -19,13 +20,34 @@ class EntryTests(unittest.TestCase):
    with self.assertRaises(ValueError):m.guard_day(day,stamp,'2026-12-02')
 
 class ProductionTests(unittest.TestCase):
+ def test_production_binding_archives_prepared_table_without_mcp_or_writes(self):
+  m=load_entry();assert m is not None
+  self.assertTrue(hasattr(m,'bind_archive'),'Production archive binding missing')
+  from test_daily_google import load_adapter,Fake,grid
+  from test_integrations import load_io,cell
+  from test_snapshots import load
+  a=load_adapter();io=load_io();snap=load();assert a and io and snap
+  data=grid();data['sheets'][0]['data'][0]['rowData'][0]['values'][7]=cell('sku (импорт)')
+  data['sheets'][0]['data'][0]['rowData'][1]['values'][7]=cell(456)
+  fake=Fake(data);g=a.PeriodGoogle(io.Google({'LM':2},request=fake,headers={}),io,sleep=lambda _:None)
+  with tempfile.TemporaryDirectory() as td:
+   root=Path(td);db=root/'db';io.e.Store.initialize(db)
+   stamp=datetime.fromisoformat('2026-12-01T09:45:00+03:00')
+   m.bind_archive(root,g,snap,clock=lambda:stamp)
+   with patch.object(snap,'read_secondary',lambda base:data):
+    r=g.prepare_period((2026,11),io.e.Store(db),'2026-12-01')
+   saved=snap.Archive(root/'snapshots-30d').read('2026-12-01')
+   self.assertEqual(saved['sources']['operational']['raw'],g.data)
+   self.assertTrue(saved['sources']['operational']['analysis_period_verified'])
+   self.assertEqual(r['snapshot_30d']['day'],'2026-12-01');self.assertEqual(fake.writes,[])
+
  def test_manifest_rejects_live_dependency_drift(self):
   m=load_entry();assert m is not None
   self.assertTrue(hasattr(m,'verify_manifest'),'Pinned dependency checker missing')
   with tempfile.TemporaryDirectory() as td:
    root=Path(td)/'daily';base=Path(td)/'base';root.mkdir();base.mkdir()
    files={};dependencies={}
-   for name in ('daily.py','daily_google.py','daily_entry.py','engine.py','settings.json'):
+   for name in ('daily.py','daily_google.py','daily_entry.py','engine.py','settings.json','snapshots.py'):
     (root/name).write_text(name);files[name]=hashlib.sha256(name.encode()).hexdigest()
    for name in ('engine.py','integrations.py','mcp.py'):
     (base/name).write_text(name);dependencies[name]=hashlib.sha256(name.encode()).hexdigest()

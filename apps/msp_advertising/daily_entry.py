@@ -80,7 +80,7 @@ def execute(mode,day,root,clock=None,parts=None):
 
 def verify_manifest(root,base):
     manifest=json.loads((root/'manifest.json').read_text())
-    expected={'daily.py','daily_google.py','daily_entry.py','engine.py','settings.json'}
+    expected={'daily.py','daily_google.py','daily_entry.py','engine.py','settings.json','snapshots.py'}
     if set(manifest['files'])!=expected or set(manifest['base_dependencies'])!={'engine.py','integrations.py','mcp.py'}:
         raise ValueError('Incomplete daily dependency manifest')
     for folder,files in ((root,manifest['files']),(base,manifest['base_dependencies'])):
@@ -98,6 +98,13 @@ def module(name,path):
     result=importlib.util.module_from_spec(spec);sys.modules[name]=result
     spec.loader.exec_module(result);return result
 
+def bind_archive(root,google,snapshots,clock=None):
+    def save(data,target):
+        month=f'{target[0]:04d}-{target[1]:02d}'
+        sources=snapshots.collect(data,google.base,analysis_month=month,period_verified=True)
+        return snapshots.Archive(root/'snapshots-30d',clock=clock).save(sources,analysis_month=month)
+    google.on_verified=save
+
 def components(root):
     base=Path('/home/hermes/.local/share/msp/advertising')
     verify_manifest(root,base)
@@ -111,6 +118,8 @@ def components(root):
     daily=module('msp_advertising_daily_core',root/'daily.py')
     google_module=module('msp_advertising_daily_google',root/'daily_google.py')
     google=google_module.PeriodGoogle(io.Google(config['cabinet_blocks']),io)
+    snapshots=module('msp_advertising_snapshots',root/'snapshots.py')
+    bind_archive(root,google,snapshots)
     return {'config':config,'io':io,'daily':daily,'google':google}
 
 def main(argv=None):

@@ -8,6 +8,8 @@
 
 Установкадобавляетизолированнуюпапкуruntime/daily сбайт-идентичнымдвижкомпаузыиpinnedзависимостямиосновногоruntime;любойдрейф→HOLD. Gateway/существующийworkerнеперезапускаются,ихисходники/настройкисохранены. Явнаяинициализациясхемытолькоустановщикомпослеонлайнbackup;runtimeDDLнеисполняет.
 
+С02.12.2026 обязателен snapshots.py: manifest['files'] содержит ровно daily.py,daily_google.py,daily_entry.py,engine.py,settings.json,snapshots.py; прежнийпятифайловыйкомплект не устанавливать. Дневныеполныекопии двухкниг30календарныхдней—docs/data-sources/ADVERTISING_SNAPSHOTS_30D.md. PeriodGoogle.on_verified→bind_archive сохраняетдо кампанийныхдействий, после проверкимесяца; не запускаеткоманды/рассылку. Истёкшиеgzудаляютсятольковсобственномsnapshots-30d,бизнесисториянечистится.
+
 Таймерmsp-advertising-analysis.timer09:45Europe/Moscow,Persistent=false,безвнеплановогопервогозапуска/историческогодогона. daily_entry.py launch используетобщийtask-visibility/run.py,уникальныйIDзадня,реальныйSQLiteverifier. Повторзавершённого/unknownднябезвнешнихкоманд. BUSYдоclaimдопускаетдвебезопасныепопыткидопускачерез20сек;это не повторMCP. НетLLM/новогобота/новыхTelegram-рассылок.
 
 Проверки: `daily_entry.py inspect` — реальноеreadonly-чтениебеззаписей/команд; `run --day YYYY-MM-DD` — только сдатыактивации,втекущийдень,после09:45; `verify --day YYYY-MM-DD` — readonly-сверкадневнойквитанциисобщейSQLite. Текущие даты/хэши/приёмка вruntime/daily/installation.json. Первыйбудущийкалендарныйпроходи егоMCP/S1/Googleэффекты проверяются отдельно от установки.
