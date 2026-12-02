@@ -93,7 +93,7 @@ class ProductionCatalogTests(unittest.TestCase):
         self.assertEqual(m.number(" 1\u00a0230,5 "),("1230.5",None))
         self.assertEqual(m.number("#REF!"),(None,"invalid_quantity"))
 
-    def test_sewing_uses_gviz_and_metal_keeps_legacy_csv_export(self):
+    def test_sewing_uses_installed_authenticated_reader_and_metal_keeps_csv_export(self):
         import csv
         import io
         import os
@@ -121,13 +121,52 @@ class ProductionCatalogTests(unittest.TestCase):
         with patch.dict(os.environ,{
             "MSP_PRODUCTION_SEWING_SHEET_ID":"abcdefghijklmnopqrst123456",
             "MSP_PRODUCTION_METAL_SHEET_ID":"abcdefghijklmnopqrst123456",
-        }), patch.object(m,"urlopen",open_request):
+        }), patch.object(m,"urlopen",open_request), patch.object(m,"fetch_sewing_sheet",return_value=[
+            list(m.SOURCES['sewing']['headers']),
+            ["МП","A-15","Test","50","20","26.10.2026","111",
+             "01.11.2026","03.11.2026","","Н.Швейки"],
+        ]) as authenticated:
             sew=m.fetch_csv("sewing")
             metal=m.fetch_csv("metal")
-        self.assertIn("/gviz/tq?tqx=out%3Acsv&gid=666345199",observed[0])
-        self.assertIn("/export?format=csv&gid=1990590773",observed[1])
+        authenticated.assert_called_once_with("abcdefghijklmnopqrst123456")
+        self.assertEqual(len(observed),1)
+        self.assertIn("/export?format=csv&gid=1990590773",observed[0])
         self.assertEqual(len(m.parse_source("sewing",sew)),1)
         self.assertEqual(len(m.parse_source("metal",metal)),1)
+
+    def test_wood_maps_fact_and_confirmed_date_without_fabricated_order(self):
+        raw=['МП','Synthetic','SYNTH/Я','Test','10','raw-only','2','8',
+             '01.12.2026','09.12.2026','comment','instruction']+['']*11+['last']
+        parsed=m.parse_source('wood',[list(m.SOURCES['wood']['headers']),raw])
+        self.assertEqual(len(parsed),1)
+        row=parsed[0]
+        self.assertEqual((row['delivered_qty_raw'],row['confirmed_at_iso']),('2','2026-12-09'))
+        self.assertIsNone(row['order_number'])
+        self.assertIsNone(row['desired_at_raw'])
+        self.assertEqual(json.loads(row['raw_cells_json']),raw)
+
+    def test_wood_template_is_not_an_order_but_missing_article_is_retained(self):
+        rows=[list(m.SOURCES['wood']['headers']),['МП','','','','','','0','0'],
+              ['МП','Synthetic','','Test','1']]
+        parsed=m.parse_source('wood',rows)
+        self.assertEqual([r['source_row'] for r in parsed],[3])
+        self.assertIn('missing_article',json.loads(parsed[0]['issues_json']))
+
+    def test_wood_repeated_save_does_not_duplicate_business_rows(self):
+        parsed=m.parse_source('wood',[list(m.SOURCES['wood']['headers']),
+            ['МП','Synthetic','SYNTH/Я','Test','3','','','3','','09.12.2026']])
+        first=m.save(self.db,'wood',parsed,'2026-12-02T09:00:00Z')
+        repeat=m.save(self.db,'wood',parsed,'2026-12-02T09:10:00Z')
+        self.assertEqual(first['inserted'],1)
+        self.assertEqual((repeat['inserted'],repeat['changed'],repeat['unchanged']),(0,0,1))
+        self.assertEqual(self.db.execute('select count(*) from v_production_wood').fetchone()[0],1)
+
+    def test_wood_literal_tab_and_headers_are_not_trimmed_into_another_source(self):
+        self.assertEqual((m.SOURCES['wood']['sheet'],m.SOURCES['wood']['gid']),('Загрузка ','0'))
+        headers=list(m.SOURCES['wood']['headers'])
+        headers[10]='Комментарий'
+        with self.assertRaises(ValueError):
+            m.parse_source('wood',[headers])
 
     def test_header_failure_prevents_import(self):
         with self.assertRaises(ValueError):
