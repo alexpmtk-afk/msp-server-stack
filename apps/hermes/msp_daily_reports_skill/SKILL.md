@@ -20,6 +20,7 @@ Read `docs/operations/REPORT_MONTH_PREFLIGHT_20261202.md` with `read_file` befor
 
 ## Procedure
 
+- For a manual Telegram/TUI readiness query, read `docs/operations/MANUAL_REPORT_READINESS_20261202.md` and run the installed `readiness.py --report-date YYYY-MM-DD` in the sender's existing environment. Preserve the quoted report date. Never interpret a bare `invalid_cost_cells(rows)` call as a blanket negative-cost ban; NEGATIVE_COST_PROOF_REQUIRED requires the fresh bound chain. READY_FOR_REPORT_GENERATION is not a sent report, and this entry point has no Sheets/Telegram mutations.
 - At09:20 Europe/Moscow read configured _ЭКОНОМИКА / «сводная общая» / gid0 / K1. Require the current month AND year, not merely a recent fetch timestamp.
 - The owner's 2026-12-02 authorization permits only K1's existing current-month dropdown date. Require canEdit, preserve dropdown/date format/neighbors/formulas/permissions, claim before POST, independently read back. Do not retry an uncertain write; read first. No workbook locator or credentials in GitHub.
 - On mismatch send a scoped Telegram notice. Confirmed selection change must be notified even while formulas are loading. Deduplicate notices and preserve uncertain sends.

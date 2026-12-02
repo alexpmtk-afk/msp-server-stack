@@ -12,6 +12,10 @@ HEADERS = ('ОБЩИЙ','WB Дмитриева','WB Новокшенов','WB Л
            'OZ Дмитриева','OZ Новокшенов','OZ Лазер','нов 2')
 
 
+class NegativeCostProofRequired(RuntimeError):
+    """An unbound legacy call cannot decide whether a negative amount is valid."""
+
+
 def invalid_cost_cells(rows,*,negative_evidence=None,report_date=None,source_id=None):
     if len(rows)<7 or not rows[6] or str(rows[6][0]).strip().casefold()!='себестоимость':
         return list(CELLS)
@@ -29,6 +33,11 @@ def invalid_cost_cells(rows,*,negative_evidence=None,report_date=None,source_id=
             if not amount.is_finite() or amount==0:
                 raise ValueError()
             if amount<0:
+                if not report_date or not source_id or negative_evidence is None:
+                    raise NegativeCostProofRequired(
+                        'NEGATIVE_COST_PROOF_REQUIRED: a negative amount is not a blanket report ban. '
+                        'Use readiness.py --report-date YYYY-MM-DD for a fresh source-bound proof; '
+                        'do not conclude that the report is blocked from this legacy call.')
                 try:from .cost_returns import valid_negative
                 except ImportError:from cost_returns import valid_negative
                 if not negative_evidence or not valid_negative(negative_evidence,cell,value,HEADERS[index-1],report_date,source_id):

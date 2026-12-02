@@ -19,7 +19,7 @@ class VerifiedReturnsTests(unittest.TestCase):
 
     def test_only_negative_with_matching_proof_is_allowed(self):
         data=rows();data[6][3]='-50'
-        self.assertIn('D7',cost_guard.invalid_cost_cells(data))
+        self.assertIn('D7',cost_guard.invalid_cost_cells(data,negative_evidence={},report_date='2026-12-01',source_id='source'))
         self.assertEqual(cost_guard.invalid_cost_cells(data,negative_evidence=evidence(),report_date='2026-12-01',source_id='source'),[])
 
     def test_proof_cannot_bypass_other_missing_cells(self):
