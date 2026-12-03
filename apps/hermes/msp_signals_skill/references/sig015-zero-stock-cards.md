@@ -1,5 +1,7 @@
 # SIG-015 — единственная боевая процедура
 
+SIG015_INITIAL_READ_REUSE_V1_20261203: читать sig015-initial-read-reuse.md. initial_read_reuse=true убирает доказанные дубли внутри inspect/того же сигнала, не общий MCP-кэш. Identity/scope/known verified/time/provenance обязательны; unknown/retry/control/команды не подставлять, Ozon-control и новый inspect настоящие. Начатые сканы не переводить, журнал каждогоSKU/квоты/uncertain не менять.
+
 SIG015_STOCK_READ_THROUGHPUT_V1_20261202: читать sig015-read-throughput.md. stock_read_budget=true:20/60сек stock-read SIG015 плюс прежние10/60сек остальных RPC, суммарно≤30/60сек и≤2/сек; SDK и команды неизменны. distribution_slice_reads=24 с прекращением новых чтений после120сек; все карточки/склады/Ozon/5×120/журнал/uncertain сохраняются. Состояние лимитера не сбрасывать, текущий проход не прерывать; новый календарный замер отдельно.
 
 SIG015_PERSISTENT_READ_TRANSPORT_V1_20261202: читать sig015-persistent-read-transport.md / docs/signals/SIG015_PERSISTENT_READ_TRANSPORT.md. Один protected read-процесс на текущий worker, initialize и metadata tools/list до300сек переиспользуются; количества и бизнес-ответы не кэшируются. Общая квота, команды,5×120, все карточки/склады, Ozon-контроль, журнал и uncertain неизменны.

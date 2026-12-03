@@ -117,14 +117,27 @@ class LiveWorker(base.Worker):
             return dict(source=source,original_positions=json.loads(item['positions_json']),checked_at=self.clock(),actual={},raw={},facts=[],source_snapshot=dict(text=source['text']),errors={key:str(exc)},result='read_error',identity_resolution=dict(resolution,state='unavailable' if key=='fbs' else 'conflict'))
         # This per-observation mapping does not silently overwrite the shared catalog.
         original=self.catalog
+        original_read=self.mcp;reused=[]
+        expected=dict(marketplace='wb',blockid=base.BLOCKS[item['store']],nmID=int(item['sku']),offer_id=listing,refresh=True) if item['marketplace']=='wb' else None
+        def discovery_read(name,args):
+            response=resolution.get('current_card')
+            if (self.settings.get('initial_read_reuse') is True and not reused and expected is not None
+                and name=='marketplaces_stock_get' and args==expected and isinstance(response,dict)):
+                reused.append(dict(rule='SIG015_INITIAL_READ_REUSE_V1_20261203',purpose='same_inspection_wb_metadata',
+                    source_signal_id=source['id'],source_item_key=item['item_key'],observed_at=response.get('live_checked_at'),
+                    reused_at=self.clock(),new_measurement=False,mcp_calls=0))
+                return json.loads(base.js(response))
+            return original_read(name,args)
         with closing(sqlite3.connect(':memory:')) as overlay:
             overlay.row_factory=sqlite3.Row
             overlay.execute('CREATE TABLE product_listing(marketplace,store,marketplace_sku,internal_article,product_name,marketplace_article)')
             overlay.execute('INSERT INTO product_listing VALUES(?,?,?,?,?,?)',(item['marketplace'],item['store'],item['sku'],article,values[4],listing))
             try:
                 self.catalog=overlay
+                self.mcp=discovery_read
                 result=super().inspect(item,source)
-            finally:self.catalog=original
+            finally:self.catalog=original;self.mcp=original_read
+        if reused:result['initial_read_reuse']=reused
         result['identity_resolution']=resolution
         saved=self.load_operation(item['item_key'])
         if saved and saved.get('read_retry'):

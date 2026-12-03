@@ -95,6 +95,8 @@ def step(w,item,source,e,*,monotonic=time.monotonic):
     schema(w.db);sid=source['id'];article=e['catalog']['internal_article']
     row=w.db.execute('SELECT payload_json FROM sig015_distribution_scans WHERE signal_id=? AND article=?',(sid,article)).fetchone()
     state: dict[str,Any]=json.loads(row[0]) if row else dict(rule=RULE,state='reading',index=0,jobs=[dict(kind='catalog')],rows=[],history=[])
+    if not row and w.settings.get('initial_read_reuse') is True:state['initial_read_reuse']='SIG015_INITIAL_READ_REUSE_V1_20261203'
+    initial_sources={}
     def store():save(w,sid,article,state)
     if 'targets' in state and not source_present(item,e,state['targets']):
         return dict(state='unknown',confirmed=False,rule=RULE,reason='Source card absent from related catalog',scan=dict(signal_id=sid,article=article))
@@ -115,14 +117,30 @@ def step(w,item,source,e,*,monotonic=time.monotonic):
                 args['warehouse_id']=job['warehouse_id']
                 if job.get('chrtID') is not None:args['chrtID']=job['chrtID']
                 if job.get('control'):args.pop('offer_id')
-        attempt=job.get('attempt',0) if job.get('inflight') else job.get('attempt',0)+1
-        job.update(attempt=attempt,inflight=True,next_at=(base.stamp(w.clock())+timedelta(seconds=120)).isoformat())
-        state['history'].append(dict(index=state['index'],attempt=attempt,started_at=w.clock(),tool=tool,args=args))
-        store()
-        with diagnostics.span('sig015','distribution_read',dict(signal_id=sid,tool=tool,attempt=attempt,product_id=args.get('product_id'),nmID=args.get('nmID'),warehouse_id=args.get('warehouse_id'))):
-            data=w.mcp(tool,args)
-        job['inflight']=False;job['next_at']=None
-        state['history'][-1].update(completed_at=w.clock(),outcome='response')
+        borrowed=None
+        if state.get('initial_read_reuse')=='SIG015_INITIAL_READ_REUSE_V1_20261203' and job['kind'] in ('discover','stock'):
+            try:
+                try:from .initial_read_reuse import load,select
+                except ImportError:from initial_read_reuse import load,select
+                key=base.js(job['target'])
+                if key not in initial_sources:initial_sources[key]=load(w,sid,article,state.get('catalog',{}).get('qrsite_scope'),job['target'])
+                borrowed=select(initial_sources[key],job)
+            except Exception as exc:diagnostics.record_error('sig015','initial_read_reuse_lookup',exc,dict(signal_id=sid))
+        if borrowed:
+            attempt=job.get('attempt',0);data=borrowed['data']
+            job['initial_read_reuse']=dict(borrowed['proof'],reused_at=w.clock())
+            state['history'].append(dict(index=state['index'],attempt=attempt,tool=tool,args=args,
+                outcome='reused_initial',api_sent=False,initial_read_reuse=job['initial_read_reuse']))
+            store()
+        else:
+            attempt=job.get('attempt',0) if job.get('inflight') else job.get('attempt',0)+1
+            job.update(attempt=attempt,inflight=True,next_at=(base.stamp(w.clock())+timedelta(seconds=120)).isoformat())
+            state['history'].append(dict(index=state['index'],attempt=attempt,started_at=w.clock(),tool=tool,args=args))
+            store()
+            with diagnostics.span('sig015','distribution_read',dict(signal_id=sid,tool=tool,attempt=attempt,product_id=args.get('product_id'),nmID=args.get('nmID'),warehouse_id=args.get('warehouse_id'))):
+                data=w.mcp(tool,args)
+            job['inflight']=False;job['next_at']=None
+            state['history'][-1].update(completed_at=w.clock(),outcome='response')
         try:
             if job['kind']=='catalog':
                 if data.get('status')!='ready' or data.get('offer_id')!=article or any(data.get(k) for k in ('next_arguments','next','has_more')):raise ValueError('Incomplete related-card catalog')
@@ -169,6 +187,7 @@ def step(w,item,source,e,*,monotonic=time.monotonic):
                     article=target['offer_id_mp'],warehouse_id=job['warehouse_id'],warehouse_name=job['name'],chrtID=job.get('chrtID'),
                     quantity=q if q is not None else 0,assumed_zero=q is None,source=provenance,attempts=attempt,
                     checked_at=data.get('live_checked_at'),raw=data,first_response=job.get('first_response')))
+                if job.get('initial_read_reuse'):state['rows'][-1]['initial_read_reuse']=job['initial_read_reuse']
             state['index']+=1;store()
         except (ValueError,KeyError,TypeError,InvalidOperation) as exc:
             state.update(state='unknown',reason=str(exc));store()

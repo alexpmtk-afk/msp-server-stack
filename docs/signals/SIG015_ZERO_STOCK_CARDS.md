@@ -1,5 +1,7 @@
 # SIG-015 — единственная боевая процедура
 
+SIG015_INITIAL_READ_REUSE_V1_20261203: дополнительный ограниченный reuse по docs/signals/SIG015_INITIAL_READ_REUSE.md, initial_read_reuse=true. Только дубли WB metadata внутри inspect и проверенные начальные данные того же сигнала для нового readonly-баланса; точные identity/scope, исходные времена и явный new_measurement=false. Unknown/повторы/control/команды не заменять кэшем, свежий Ozon-control сохранить. Начатый скан не переводить; обычные проверки и журнал каждогоSKU неизменны.
+
 SIG015_STOCK_READ_THROUGHPUT_V1_20261202: второе техническое дополнение docs/signals/SIG015_READ_THROUGHPUT.md. stock_read_budget=true:20/60сек для трёх stock-read SIG015 плюс прежние10/60сек остальных RPC, суммарно≤30/60сек и≤2/сек; SDK/команды не меняются. distribution_slice_reads=24 с прекращением новых чтений после120сек. Карточки/склады/Ozon/5×120/журнал/uncertain сохраняются; полное время нового сигнала измерять отдельно.
 
 SIG015_PERSISTENT_READ_TRANSPORT_V1_20261202: техническое дополнение docs/signals/SIG015_PERSISTENT_READ_TRANSPORT.md. Один protected read-процесс на текущий worker, повторное использование initialize и metadata tools/list до300сек, без кэша бизнес-ответов. Квоты, команды,5×120, все карточки/склады, Ozon-контроль, журнал и uncertain неизменны; установка отдельно от нового календарного замера.

@@ -52,6 +52,39 @@ class DistributionFlowTests(unittest.TestCase):
         self.fx.worker.mcp=rpc
         self.fx.worker.real_stocks=lambda item,e:dict(state='not_found')
     def tearDown(self):self.fx.tearDown()
+    def scoped_reads(self):
+        original=self.fx.worker.mcp
+        def scoped(name,args):
+            data=original(name,args)
+            if isinstance(data,dict):data['qrsite_scope']=dict(company_id=2,department_id=4,permission_set_id=56)
+            return data
+        self.fx.worker.mcp=scoped;self.fx.worker.settings['stock_read_retry']=True
+
+    def test_initial_read_reuse_keeps_independent_ozon_control(self):
+        self.scoped_reads();self.fx.worker.settings['initial_read_reuse']=True
+        self.finish()
+        source_calls=[args for name,args in self.calls if name=='marketplaces_stock_get' and args.get('product_id')==77]
+        self.assertFalse(any(args.get('refresh') is False for args in source_calls),'Metadata discovery should reuse the initial response')
+        addressed=[args for args in source_calls if 'warehouse_id' in args and 'offer_id' in args]
+        controls=[args for args in source_calls if 'warehouse_id' in args and 'offer_id' not in args]
+        self.assertEqual(len(addressed),1)
+        self.assertEqual(len(controls),2,'Initial and allocation phases both retain independent Ozon control')
+        self.assertEqual(self.fx.evidence()['final_action'],balance.MESSAGE)
+        self.assertEqual(self.fx.removes,[])
+
+    def test_reuse_is_not_applied_retroactively_to_started_scan(self):
+        self.scoped_reads();self.fx.worker.cycle()
+        self.fx.worker.settings['initial_read_reuse']=True;self.finish()
+        import json
+        state=json.loads(self.fx.f.db.execute('SELECT payload_json FROM sig015_distribution_scans').fetchone()[0])
+        self.assertFalse(any(h.get('outcome')=='reused_initial' for h in state['history']))
+
+    def test_reuse_keeps_five_actual_unknown_reads_per_warehouse(self):
+        self.scoped_reads();self.fx.worker.settings['initial_read_reuse']=True
+        self.test_unknown_quantities_use_five_persisted_attempts_and_keep_raw_unknown()
+        for pid in (99,88):
+            actual=[args for name,args in self.calls if name=='marketplaces_stock_get' and args.get('product_id',args.get('nmID'))==pid and 'warehouse_id' in args]
+            self.assertEqual(len(actual),5)
     def test_larger_bounded_slice_finishes_ready_reads_in_one_cycle(self):
         self.fx.worker.settings['distribution_slice_reads']=24
         self.fx.worker.cycle()
