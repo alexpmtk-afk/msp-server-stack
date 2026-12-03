@@ -21,6 +21,10 @@ SCRIPTS="$ROOT/apps/hermes/msp_signals_skill/scripts"
 RULES="$ROOT/docs/signals/REVIEWED_RULES_2026-10-05.md"
 SIM="$ROOT/docs/signals/SIMULATED_NOTIFICATIONS.md"
 STOCK="$ROOT/docs/signals/stock-shortage.md"
+# Every additive read phase must ship with the same reviewed guide.
+for stem in PERSISTENT_READ_TRANSPORT READ_THROUGHPUT INITIAL_READ_REUSE; do
+  [[ -r "$ROOT/docs/signals/SIG015_$stem.md" ]] || { echo 'STOP: missing SIG015 read-optimization guide'; exit 1; }
+done
 for f in "$SKILL" "$RULES" "$SIM" "$STOCK" "$SCRIPTS/check_sig015_release.py" "$ROOT/docs/signals/SIG015_DAILY_RESULT_REUSE.md" "$ROOT/docs/signals/SIG015_SHARED_FBS_BALANCE.md" "$ROOT/docs/signals/SIG015_ZERO_STOCK_CARDS.md"; do
   [[ -f "$f" && -r "$f" ]] || { echo 'STOP: missing skill/reference source'; exit 1; }
 done
