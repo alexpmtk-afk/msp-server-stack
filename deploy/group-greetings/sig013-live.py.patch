@@ -1,0 +1,6 @@
+--- a/sig013-live/live.py
++++ b/sig013-live/live.py
+@@ -496,2 +496 @@
+-                text=(f'<a href="tg://user?id={q.from_user.id}">{html.escape(q.from_user.first_name or "Ответственный")}</a>, '
+-                      'какие SKU добавить в исключения?\n\n'
++                text=(f'<a href="tg://user?id={q.from_user.id}">Привет!</a> Какие SKU добавить в исключения?\n\n'

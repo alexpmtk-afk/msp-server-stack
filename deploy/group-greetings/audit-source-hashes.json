@@ -1,0 +1,16 @@
+{
+  "policy": "MSP_GROUP_NAMELESS_GREETING_V1_20261203",
+  "files": [
+    {
+      "relative_target": "review-complaints/verify_installation.py",
+      "before_sha256": "c67cdcc4862bc0bbc50481e17c236c07f683e37e90edef8e1fdbda7ee5341a88",
+      "after_sha256": "00201841f3a9a16e1b655615d5edc7b9970f4d90d1171ddbbfde4370b1f4757d"
+    },
+    {
+      "relative_target": "review-complaints/policy.json",
+      "before_sha256": "b6546755029c9108878d13b4464834f7f114892c65bde0ff639f1b432560af48",
+      "after_sha256": "47b599ee099c54e05f538718a0817adec8dc268b4d6911de5951f2f042916075"
+    }
+  ],
+  "private_legacy_receipts_not_published": true
+}
