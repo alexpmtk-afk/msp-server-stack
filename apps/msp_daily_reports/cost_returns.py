@@ -6,6 +6,8 @@ Signed monthly quantities are net sales/returns, not gross sales statistics.
 from datetime import date,datetime,timedelta,timezone
 from decimal import Decimal,InvalidOperation
 import hashlib,importlib,json,re
+try:from .period_value import cell_month
+except ImportError:from period_value import cell_month
 
 RULE='MSP_VERIFIED_RETURN_COGS_V1_20261202'
 EPS=Decimal('0.000001')
@@ -130,12 +132,11 @@ def collect(rows,report_date,source_id,client=None):
  if not wanted:return {}
  leaves=set(wanted)-{'B7'}
  if 'B7' in wanted:leaves.update(TOTAL_PARTS)
- main=client.get(params={'ranges':area('сводная общая','A1:K8'),'includeGridData':'true','fields':'sheets(properties(sheetId,title),data(rowData(values(userEnteredValue,effectiveValue,formattedValue))))'})
+ main=client.get(params={'ranges':area('сводная общая','A1:K8'),'includeGridData':'true','fields':'properties(locale),sheets(properties(sheetId,title),data(rowData(values(userEnteredValue,effectiveValue,formattedValue))))'})
  tabs=main['sheets']
  if len(tabs)!=1 or tabs[0]['properties']!={'sheetId':0,'title':'сводная общая'}:raise ValueError('Wrong summary tab')
  grid=tabs[0]['data'][0]['rowData'];cells=grid[6]['values']
- selected=grid[0]['values'][10]['effectiveValue']['numberValue']
- if (date(1899,12,30)+timedelta(days=int(selected))).replace(day=1)!=day.replace(day=1):raise ValueError('Wrong K1 month')
+ if cell_month(grid[0]['values'][10],locale=main.get('properties',{}).get('locale'))!=day.replace(day=1):raise ValueError('Wrong K1 month')
  econ,products,plan=values(client,[area(ECON,'A:AE'),area(CALC,'A:AC'),area('План-Факт','B1')])
  source_day=plan[0][0]
  if isinstance(source_day,(int,float)):source_day=(date(1899,12,30)+timedelta(days=int(source_day))).isoformat()
