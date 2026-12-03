@@ -35,6 +35,18 @@ SOURCE_HEADERS = ('мп', 'магазин', 'market_article', 'артикул_н
 CASE4_ACTION = 'Программа «Маркетплейсы» не распределила остаток по карточке.'
 
 
+def valid_case_action(evidence, action):
+    """The additional distribution branch supersedes only case4's text guard."""
+    facts=evidence.get('facts',[])
+    if 'situation8' in facts:
+        try:from .distribution_balance import MESSAGE,RULE
+        except ImportError:from distribution_balance import MESSAGE,RULE
+        proof=evidence.get('distribution_balance',{})
+        return (action==MESSAGE and proof.get('state')=='complete' and proof.get('confirmed') is True
+            and proof.get('rule') in (RULE,'SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V1_20261130'))
+    return 'situation4' not in facts or action==CASE4_ACTION
+
+
 def _json(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False)
 
@@ -340,7 +352,7 @@ class GoogleJournal:
         self._identity(item)
         if not isinstance(action, str) or not action:
             return dict(state='failed', item_key=item['item_key'], reason='Nonempty exact action required')
-        if 'situation4' in evidence.get('facts', []) and action != CASE4_ACTION:
+        if not valid_case_action(evidence, action):
             return dict(state='failed', item_key=item['item_key'], reason='Situation4 requires exact canonical action')
         existing = self.status(item['item_key'])
         if existing:

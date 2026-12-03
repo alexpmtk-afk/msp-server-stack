@@ -132,6 +132,28 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(e['accounted']['fbs']['quantity'],18)
         self.assertFalse(e['accounted']['fbs']['assumed_zero'])
 
+    def test_confirmed_wb_mapping_supplies_discovery_without_duplicate_rpc(self):
+        self.worker.settings['initial_read_reuse']=True
+        self.test_stale_wb_catalog_is_checked_by_nmid_before_any_article_stock()
+        discovery=[args for name,args in self.f.calls if name=='marketplaces_stock_get' and 'warehouse_id' not in args]
+        self.assertEqual(len(discovery),1,'A confirmed mapping response should supply metadata discovery')
+        proof=self.evidence()['initial_read_reuse'][0]
+        self.assertFalse(proof['new_measurement'])
+        self.assertEqual(proof['observed_at'],self.clock)
+
+    def test_mapping_reuse_never_replaces_next_inspections_fresh_reads(self):
+        self.worker.settings['initial_read_reuse']=True
+        self.test_stale_wb_catalog_is_checked_by_nmid_before_any_article_stock()
+        item=dict(self.f.db.execute('SELECT * FROM sig015_test_items').fetchone())
+        source=dict(self.f.db.execute('SELECT * FROM signals WHERE id=?',(item['signal_id'],)).fetchone())
+        self.f.calls.clear()
+        for _ in range(2):self.worker.inspect(item,source)
+        preflights=[args for name,args in self.f.calls if name=='marketplaces_stock_get' and 'warehouse_id' not in args]
+        addressed=[args for name,args in self.f.calls if name=='marketplaces_stock_get' and 'warehouse_id' in args]
+        self.assertEqual(len(preflights),2)
+        self.assertTrue(all('offer_id' not in args for args in preflights))
+        self.assertEqual(len(addressed),2)
+
     def test_conflicting_ozon_mapping_stops_before_wrong_company_read(self):
         self.f.catalog.execute("UPDATE product_listing SET internal_article='STALE'")
         self.worker.cycle();self.assertEqual(self.f.calls,[]);self.assertEqual(self.removes,[])

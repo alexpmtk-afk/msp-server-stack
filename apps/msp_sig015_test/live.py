@@ -42,6 +42,14 @@ class LiveWorker(base.Worker):
         # No automatically resumed mutation after a crash in the send boundary.
         with self.db:
             self.db.execute("UPDATE sig015_live_operations SET state='uncertain' WHERE state='submitting'")
+        if self.settings.get('shared_distribution_balance'):
+            try:from .distribution_balance import schema as balance_schema
+            except ImportError:from distribution_balance import schema as balance_schema
+            balance_schema(self.db)
+        if self.settings.get('daily_result_reuse'):
+            try:from .daily_reuse import initialize
+            except ImportError:from daily_reuse import initialize
+            initialize(self)
 
     def eligible(self,source):
         return super().eligible(source) and base.stamp(source['received_at'])>=self.live_cutoff
@@ -109,14 +117,27 @@ class LiveWorker(base.Worker):
             return dict(source=source,original_positions=json.loads(item['positions_json']),checked_at=self.clock(),actual={},raw={},facts=[],source_snapshot=dict(text=source['text']),errors={key:str(exc)},result='read_error',identity_resolution=dict(resolution,state='unavailable' if key=='fbs' else 'conflict'))
         # This per-observation mapping does not silently overwrite the shared catalog.
         original=self.catalog
+        original_read=self.mcp;reused=[]
+        expected=dict(marketplace='wb',blockid=base.BLOCKS[item['store']],nmID=int(item['sku']),offer_id=listing,refresh=True) if item['marketplace']=='wb' else None
+        def discovery_read(name,args):
+            response=resolution.get('current_card')
+            if (self.settings.get('initial_read_reuse') is True and not reused and expected is not None
+                and name=='marketplaces_stock_get' and args==expected and isinstance(response,dict)):
+                reused.append(dict(rule='SIG015_INITIAL_READ_REUSE_V1_20261203',purpose='same_inspection_wb_metadata',
+                    source_signal_id=source['id'],source_item_key=item['item_key'],observed_at=response.get('live_checked_at'),
+                    reused_at=self.clock(),new_measurement=False,mcp_calls=0))
+                return json.loads(base.js(response))
+            return original_read(name,args)
         with closing(sqlite3.connect(':memory:')) as overlay:
             overlay.row_factory=sqlite3.Row
             overlay.execute('CREATE TABLE product_listing(marketplace,store,marketplace_sku,internal_article,product_name,marketplace_article)')
             overlay.execute('INSERT INTO product_listing VALUES(?,?,?,?,?,?)',(item['marketplace'],item['store'],item['sku'],article,values[4],listing))
             try:
                 self.catalog=overlay
+                self.mcp=discovery_read
                 result=super().inspect(item,source)
-            finally:self.catalog=original
+            finally:self.catalog=original;self.mcp=original_read
+        if reused:result['initial_read_reuse']=reused
         result['identity_resolution']=resolution
         saved=self.load_operation(item['item_key'])
         if saved and saved.get('read_retry'):
@@ -161,6 +182,12 @@ class LiveWorker(base.Worker):
     def due(self,seconds):return (base.stamp(self.clock())+timedelta(seconds=seconds)).isoformat()
 
     def action(self,e):
+        if 'situation8' in e['facts']:
+            try:from .distribution_balance import MESSAGE
+            except ImportError:from distribution_balance import MESSAGE
+            return MESSAGE
+        if e.get('distribution_balance',{}).get('state')=='unknown':
+            return 'Проверка не завершена: не удалось однозначно сопоставить распределение остатка по связанным карточкам.'
         if 'situation6' in e['facts']:
             override=e['real_stocks_override'];history=override.get('cell_edit_history',{})
             attribution='автор и время изменения не установлены'
@@ -272,6 +299,10 @@ class LiveWorker(base.Worker):
                 self.db.execute("UPDATE sig015_test_items SET state='done',evidence_json=?,completed_at=? WHERE item_key=?",(base.js(obj['final']),self.clock(),item['item_key']))
             return
         if not obj:
+            if self.settings.get('daily_result_reuse'):
+                try:from .daily_reuse import apply as reuse_result
+                except ImportError:from daily_reuse import apply as reuse_result
+                if reuse_result(self,item,source):return
             try:snapshot=self.journal.source_snapshot(item)
             except Exception as exc:snapshot=dict(state='unknown',error=type(exc).__name__)
             self._sheet_snapshots[item['item_key']]=snapshot
@@ -314,7 +345,7 @@ class LiveWorker(base.Worker):
                 e['facts']=[s for s in e['facts'] if s!='situation4']
                 e['real_stocks_override']=dict(state='unknown',reason='Required table reader unavailable')
                 e['result']='read_error'
-            if self.real_stocks and 'situation4' in e['facts'] and e.get('accounted',{}).get('fbo',{}).get('quantity')==0 and 'real_stocks_override' not in e:
+            if self.real_stocks and 'situation4' in e['facts'] and (e.get('accounted',{}).get('fbo',{}).get('quantity')==0 or self.settings.get('shared_distribution_balance')) and 'real_stocks_override' not in e:
                 try:override=self.real_stocks(item,e)
                 except Exception as exc:override=dict(state='unknown',error=type(exc).__name__)
                 e['real_stocks_override']=override
@@ -325,9 +356,25 @@ class LiveWorker(base.Worker):
                     e['facts'].remove('situation4');e['result']='read_error'
                     e['errors']['real_stocks']='Override table not reliably checked'
                 self.save(item,obj,'checked')
+            if self.settings.get('shared_distribution_balance') and 'situation4' in e['facts'] and 'distribution_balance' not in e:
+                override=e.get('real_stocks_override',{})
+                if override.get('state') not in ('not_found','positive'):
+                    e['facts'].remove('situation4');e['result']='read_error'
+                    e['real_stocks_override']=dict(override,state='unknown')
+                else:
+                    try:from .distribution_balance import step,RULE as balance_rule
+                    except ImportError:from distribution_balance import step,RULE as balance_rule
+                    assessment=step(self,item,source,e)
+                    if assessment is None:return
+                    e['distribution_balance']=assessment
+                    if assessment['confirmed']:
+                        e['facts'].append('situation8');e['rule_id']=balance_rule;e['message_format']=balance_rule
+                    elif assessment.get('state')=='unknown':
+                        e['facts'].remove('situation4');e['result']='read_error';e['errors']['distribution_balance']=assessment.get('reason')
+                self.save(item,obj,'checked')
             allowed=human.approved_removal(self,item,e,obj) if obj.get('human_decision') else 'situation5' in e['facts']
             if not allowed:
-                status='already_equal' if any(s in e['facts'] for s in ('situation1','situation2')) else 'failed' if e['result']=='read_error' else 'pending'
+                status='already_equal' if any(s in e['facts'] for s in ('situation1','situation2','situation8')) else 'failed' if e['result']=='read_error' else 'pending'
                 action='Снятие не выполнено: условия изменились или свежие адресные проверки не подтвердили безопасность. Требуется новое решение.' if obj.get('human_decision') else self.action(e)
                 self.finish(item,obj,e,action,status);return
             active=self.db.execute('''SELECT o.item_key FROM sig015_live_operations o JOIN sig015_test_items i ON i.item_key=o.item_key
@@ -405,6 +452,13 @@ class LiveWorker(base.Worker):
 
     def detail(self,item,evidence):
         e=evidence
+        if e.get('daily_reuse'):
+            proof=e['daily_reuse'];at=base.stamp(proof['morning_source_at']).astimezone(ZoneInfo('Europe/Moscow'))
+            return proof['detail']+'\nИспользован результат утреннего сигнала от '+at.strftime('%d.%m.%Y в %H:%M')+' МСК; повторная проверка не выполнялась.'
+        if e.get('message_format') in ('SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V1_20261130','SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V2_20261130'):
+            text=e['final_action']
+            if e.get('google_journal',{}).get('state')!='confirmed':text+='\nЗапись в журнал не подтверждена.'
+            return text
         # Persisted final outcome must not be reclassified as the old pre-action case.
         market={'wb':'Wildberries','oz':'Ozon'}.get(item['marketplace'],item['marketplace'] or '?')
         store={'ultra':'ИП Дмитриева (ULTRA)','laser':'Лазер-мастер','novok':'ИП Новокшенов'}.get(item['store'],item['store'] or '?')
@@ -444,9 +498,20 @@ class LiveWorker(base.Worker):
             self.db.execute('UPDATE sig015_test_items SET projected=1 WHERE item_key=?',(item['item_key'],))
 
     def report_chunks(self,blocks,signal_id):
-        return [text.replace('ТЕСТ SIG-015','SIG-015',1) for text in base.chunks(blocks,signal_id)]
+        try:from .distribution_balance import MESSAGE
+        except ImportError:from distribution_balance import MESSAGE
+        seen=set();filtered=[]
+        for text in blocks:
+            if text.startswith(MESSAGE):
+                if text in seen:continue
+                seen.add(text)
+            filtered.append(text)
+        return [text.replace('ТЕСТ SIG-015','SIG-015',1) for text in base.chunks(filtered,signal_id)]
 
     def discussion_independent(self,source):
+        if self.settings.get('shared_distribution_balance'):
+            for row in self.db.execute("SELECT evidence_json FROM sig015_test_items WHERE signal_id=? AND state='done'",(source['id'],)):
+                if json.loads(row[0] or '{}').get('message_format') in ('SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V1_20261130','SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V2_20261130'):return True
         if not self.settings.get('mcp_failure_retry'):return False
         try:
             from .connection_retry import get

@@ -8,9 +8,9 @@ from datetime import datetime
 from decimal import Decimal,InvalidOperation
 from zoneinfo import ZoneInfo
 try:
-    from .google_journal import GoogleJournal as LegacyJournal,CASE4_ACTION,_json
+    from .google_journal import GoogleJournal as LegacyJournal,CASE4_ACTION,_json,valid_case_action
 except ImportError:
-    from google_journal import GoogleJournal as LegacyJournal,CASE4_ACTION,_json
+    from google_journal import GoogleJournal as LegacyJournal,CASE4_ACTION,_json,valid_case_action
 
 class DailyGoogleJournal(LegacyJournal):
     def __init__(self,*args,**kwargs):
@@ -68,7 +68,7 @@ class DailyGoogleJournal(LegacyJournal):
     def append(self,item,evidence,action):
         item=dict(item);identity=self._identity(item)
         if not isinstance(action,str) or not action:return dict(state='failed',reason='Action required')
-        if 'situation4' in evidence.get('facts',[]) and action!=CASE4_ACTION:return dict(state='failed',reason='Noncanonical situation4 action')
+        if not valid_case_action(evidence,action):return dict(state='failed',reason='Noncanonical matrix action')
         expected=self.row(item,evidence,action);today=self.day(expected[0])
         for legacy_key,payload in self.db.execute("SELECT item_key,payload_json FROM sig015_google_journal WHERE state IN ('uncertain','conflict')"):
             prior=json.loads(payload)

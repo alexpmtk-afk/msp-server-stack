@@ -66,12 +66,17 @@ class SignalSkillContractTests(unittest.TestCase):
         self.assertIn('НЕ поднимать цену', out[1])
         self.assertIn('недостаточно данных', out[2])
 
-    def test_all_six_reviewed_types_covered_and_no_real_action(self):
+    def test_all_six_reviewed_types_preserve_action_authorization(self):
         skill=SKILL.read_text(encoding='utf-8')
         for sig in ('SIG-002','SIG-016','SIG-015','SIG-021','SIG-022','SIG-032'):
             self.assertIn(sig,skill)
             self.assertIn(sig,RULES.read_text(encoding='utf-8'))
-        self.assertIn('Фактические действия на маркетплейсах отключены',skill)
+        # SIG015 has its own authorized live worker. Unapproved types remain
+        # disabled; a broad obsolete "everything is off" assertion is wrong.
+        self.assertIn('Для типов без отдельно разрешённого исполнителя **фактические действия отключены**',skill)
+        self.assertIn('не менять цены, остатки, кампании и размеры',skill)
+        self.assertIn('не отменяет отдельно разрешённую процедуру SIG015 по её точному канону',skill)
+        self.assertIn('SIG015_LIVE_AUTOMATION_V1_20261120',skill)
         self.assertIn('Не отправляй повторные уведомления',skill)
 
     def test_installer_does_not_restart_services_or_read_secrets(self):

@@ -26,21 +26,11 @@ Important:
 
 ## 3. SIG-015 — «Карточки с обнулёнными остатками»
 
-Only the first handling variant is currently agreed.
+Действует SIG015_LIVE_AUTOMATION_V1_20261120 и дополнительные ветки№6/7/8; полная матрица `SIG015_ZERO_STOCK_CARDS.md`. Прежнее ограничение одной имитацией отменено только для отдельно согласованного SIG015. Все остальные границы авторизации сохраняются.
 
-Data-source priority:
+Точная карточка/кабинет/площадка и неизменный SKU; известные количества не обнулять из-за метаданных. Проверить исключение, «Реальные остатки», затем совместный баланс всех связанных WB+Ozon карточек перед№4. Q=1С безвычитаний, S>0 и Q−S≤2. Подтверждённая№8 записывается обоими адаптерами её каноническим текстом в J КАЖДОЙ карточки исходного сигнала, даже еслиfacts содержит№4; неподтверждённая№8 не обходит защиту. Общий артикул/диагноз не объединяет строки разных SKU. Одна дневная Google-строка каждой карточки с readback; каждый исходный сигнал отдельно в SQLite и с точным комментарием.
 
-1. marketplace cabinet data used by the calculation;
-2. 1C data is considered the more reliable stock source by user instruction.
-
-For the agreed variant:
-
-1. identify marketplace, company, SKU and matching internal article;
-2. verify whether the related FBS-zero action was actually executed for the matching SIG-016 case;
-3. verify the related exception in the Marketplace program;
-4. the described corrective action is to remove that exception — not delete the product card or Telegram message.
-
-The exact consequences and safe restoration logic are not yet approved. Automatic execution remains disabled.
+SIG015_DAILY_IDENTICAL_RESULT_REUSE_V1_20261201: первый сигнал дняМСК полностью; последующие точные SKU/площадка/кабинет при одинаковых завершённых итогах сегодняшнего утра и последнего вчерашнего сигнала получают утренний результат без новых MCP/Google/команд. Новые/разные/ошибки/unknown/assumed_zero/незавершённое не пропускать;№5/7не кэшировать. Проверять все подтверждённые доставки и промежуточные состояния; сравнивать строки/targets общего баланса, не только сумму. Сохранять исходные времена и отдельный учёт/комментарий нового сигнала. Копия не основание, следующее утро полное. Производный индекс сегодня+2дня, бизнес-историю не удалять. Канон `SIG015_DAILY_RESULT_REUSE.md`.
 
 ## 4. SIG-021 — «Превышен расход по РК»
 

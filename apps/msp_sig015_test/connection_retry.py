@@ -15,7 +15,7 @@ except ImportError:
 TITLE='Сигнал: Карточки с обнуленными остатками'
 RULE='SIG015_MCP_FAILURE_5X120_COMPACT_V1_20261130'
 LIMIT=5;DELAY=120
-READS={'marketplaces_stock_get','marketplaces_stock_fbo_get','stocks_1c','marketplaces_stock_job_status'}
+READS={'marketplaces_stock_get','marketplaces_stock_fbo_get','stocks_1c','marketplaces_stock_job_status','marketplaces_dimensions_preview'}
 class Interrupted(BaseException):
  """Private control flow: stop before per-item generic exception fallbacks."""
 
