@@ -10,7 +10,7 @@ metadata:
 ---
 # МСП — обработка сигналов Marketplace
 
-SIG015_INITIAL_READ_REUSE_V1_20261203: читать references/sig015-initial-read-reuse.md и references/sig015-release-readiness.md. Только same-signal/inspect, identity/scope/time; unknown/retry/control/команды не кэшировать, начатые сканы не переводить. Новые inspect и Ozon-control настоящие.
+SIG015_INITIAL_READ_REUSE_V1_20261203: references/sig015-initial-read-reuse.md, references/sig015-release-readiness.md. SIG015_COMPANY_INITIAL_REUSE_V1_20261203: references/sig015-company-read-reuse.md. Только initial/same-signal+scope; unknown/retry/control/команды не кэшировать.
 
 SIG015_STOCK_READ_THROUGHPUT_V1_20261202: читать references/sig015-read-throughput.md. Только stock-read SIG015: отдельная общая очередь20/60сек + прежняя10/60сек для остальных RPC/обработчиков, суммарно≤30/60сек и≤2/сек. SDK неизменён и проверенSHA; нужны единственные metadata/readOnlyHint/подтверждённыйлимит. Состояние очереди не сбрасывать. distribution_slice_reads=24, после120сек не начинать новые чтения; каждый intent/5×120/Ozon/журнал/uncertain сохраняются. Установка только после текущего прохода; замер следующего сигнала отдельно.
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def verify_read_optimizations(root,installed_dir=None):
-    """Validate the three additive phases without imports, DBs or network."""
+    """Validate the additive read phases without imports, DBs or network."""
     root=Path(root);skill=root/'apps/hermes/msp_signals_skill'
     semantics=json.loads((root/'config/msp-data/semantics/sig015_zero_stock_cards.json').read_text())
     phases=(
@@ -15,6 +15,8 @@ def verify_read_optimizations(root,installed_dir=None):
          dict(stock_lane_per_rolling_60_seconds=20,unchanged_legacy_lane_per_rolling_60_seconds=10,combined_max_per_rolling_60_seconds=30,distribution_slice_reads=24,stop_starting_new_reads_after_seconds=120,persistent_budget_no_reset=True)),
         ('initial_read_reuse','SIG015_INITIAL_READ_REUSE_V1_20261203','SIG015_INITIAL_READ_REUSE.md','sig015-initial-read-reuse.md',
          dict(strict_identity_and_qrsite_scope=True,inner_source_id_required=True,reuse_unknown_retry_inflight_control=False,fresh_ozon_control_required=True,fresh_each_precommand_inspection=True,preserve_original_timestamps=True,new_measurement=False,cache_hit_network_attempts=0,started_scans_not_converted=True)),
+        ('company_read_reuse','SIG015_COMPANY_INITIAL_REUSE_V1_20261203','SIG015_COMPANY_READ_REUSE.md','sig015-company-read-reuse.md',
+         dict(same_signal_article_company_block_scope=True,verified_initial_observation_only=True,unknown_retry_mutation_reuse=False,fresh_precommand_postcommand_reads=True,preserve_original_read_at=True,copy_not_new_anchor=True,lookup_max_candidates=100,cache_hits_consume_network_slice=False,max_slice_logical_steps=256)),
     )
     rules=[]
     for key,rule,guide,reference,required in phases:
@@ -26,7 +28,7 @@ def verify_read_optimizations(root,installed_dir=None):
         if rule.encode() not in text or rule not in (skill/'SKILL.md').read_text():raise ValueError('Optimization rule missing: '+rule)
         rules.append(rule)
     runtime=root/'apps/msp_sig015_test';hashes={}
-    for name in ('runtime.py','live.py','distribution_balance.py','persistent_reads.py','stock_read_budget.py','initial_read_reuse.py'):
+    for name in ('runtime.py','live.py','distribution_balance.py','persistent_reads.py','stock_read_budget.py','initial_read_reuse.py','read_retry.py','company_read_reuse.py'):
         source=runtime/name
         if source.is_symlink():raise ValueError('Unexpected runtime symlink: '+name)
         data=source.read_bytes();ast.parse(data,filename=str(source));hashes[name]=hashlib.sha256(data).hexdigest()
@@ -35,7 +37,7 @@ def verify_read_optimizations(root,installed_dir=None):
             if actual.is_symlink() or actual.read_bytes()!=data:raise ValueError('Installed runtime differs: '+name)
     if installed_dir is not None:
         settings=json.loads((Path(installed_dir)/'settings.json').read_text())
-        for flag in ('persistent_read_transport','stock_read_budget','initial_read_reuse'):
+        for flag in ('persistent_read_transport','stock_read_budget','initial_read_reuse','company_read_reuse','stock_read_retry'):
             if settings.get(flag) is not True:raise ValueError('Installed runtime flag: '+flag)
         if type(settings.get('distribution_slice_reads')) is not int or settings['distribution_slice_reads']!=24:raise ValueError('Installed runtime slice differs')
     return dict(rules=rules,runtime_sha256=hashes,installed_runtime_verified=installed_dir is not None)

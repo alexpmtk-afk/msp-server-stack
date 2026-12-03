@@ -38,6 +38,7 @@ DEFAULTS = dict(
     persistent_read_transport=False,
     stock_read_budget=False,
     initial_read_reuse=False,
+    company_read_reuse=False,
     distribution_slice_reads=6,
     available_stock_policy=False,
 )
@@ -160,10 +161,11 @@ def settings_for(path):
     settings: dict[str, Any] = dict(DEFAULTS, **supplied)
     if worker.stamp(settings['cutoff']) < worker.stamp(worker.CUTOFF):
         raise ValueError('Cannot move cutoff before owner authorization')
-    for flag in ('enabled', 'test_mode', 'live_mode', 'available_stock_policy', 'mcp_failure_retry', 'shared_distribution_balance', 'daily_result_reuse', 'persistent_read_transport', 'stock_read_budget', 'initial_read_reuse'):
+    for flag in ('enabled', 'test_mode', 'live_mode', 'available_stock_policy', 'mcp_failure_retry', 'shared_distribution_balance', 'daily_result_reuse', 'persistent_read_transport', 'stock_read_budget', 'initial_read_reuse', 'company_read_reuse'):
         if type(settings[flag]) is not bool:
             raise ValueError(flag + ' must be a JSON boolean')
     if settings['stock_read_budget'] and not settings['persistent_read_transport']:raise ValueError('Stock budget requires protected persistent reads')
+    if settings['company_read_reuse'] and settings['stock_read_retry'] is not True:raise ValueError('Company reuse requires initial stock retry')
     if type(settings['distribution_slice_reads']) is not int or not 1<=settings['distribution_slice_reads']<=24:raise ValueError('Distribution slice must be 1..24 reads')
     if settings['live_mode']:
         if settings['test_mode'] or not settings['live_cutoff'] or not settings['live_authorization']:

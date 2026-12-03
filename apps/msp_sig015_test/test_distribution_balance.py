@@ -93,6 +93,13 @@ class DistributionFlowTests(unittest.TestCase):
         controls=[args for name,args in self.calls if name=='marketplaces_stock_get' and args.get('warehouse_id') and args.get('product_id') in (77,88) and 'offer_id' not in args]
         self.assertTrue(controls,'Independent Ozon control must not disappear')
 
+    def test_confirmed_cache_hits_do_not_spend_network_slice_slots(self):
+        self.scoped_reads();self.fx.worker.settings.update(initial_read_reuse=True,distribution_slice_reads=7)
+        self.fx.worker.cycle()
+        self.assertEqual(self.fx.f.db.execute('select state from sig015_test_items').fetchone()[0],'done')
+        self.assertEqual(self.fx.evidence()['final_action'],balance.MESSAGE)
+        self.assertEqual(self.fx.removes,[])
+
     def test_slice_elapsed_budget_yields_without_spending_an_attempt(self):
         self.fx.worker.cycle()
         item=dict(self.fx.f.db.execute('SELECT * FROM sig015_test_items LIMIT 1').fetchone())

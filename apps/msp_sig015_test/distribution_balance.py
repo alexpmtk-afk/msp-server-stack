@@ -102,7 +102,9 @@ def step(w,item,source,e,*,monotonic=time.monotonic):
         return dict(state='unknown',confirmed=False,rule=RULE,reason='Source card absent from related catalog',scan=dict(signal_id=sid,article=article))
     if state['state']=='unknown':return dict(state='unknown',confirmed=False,rule=RULE,reason=state['reason'],scan=dict(signal_id=sid,article=article))
     # A bounded slice shares progress among every zero-SKU of the same signal.
-    for _ in range(reads):
+    network_reads=0;logical_steps=0
+    while network_reads<reads and logical_steps<256:
+        logical_steps+=1
         if monotonic()-started>=120:break
         if state['index']>=len(state['jobs']):state['state']='complete';store();break
         ready=next((i for i in range(state['index'],len(state['jobs'])) if not state['jobs'][i].get('next_at') or base.stamp(w.clock())>=base.stamp(state['jobs'][i]['next_at'])),None)
@@ -133,6 +135,7 @@ def step(w,item,source,e,*,monotonic=time.monotonic):
                 outcome='reused_initial',api_sent=False,initial_read_reuse=job['initial_read_reuse']))
             store()
         else:
+            network_reads+=1
             attempt=job.get('attempt',0) if job.get('inflight') else job.get('attempt',0)+1
             job.update(attempt=attempt,inflight=True,next_at=(base.stamp(w.clock())+timedelta(seconds=120)).isoformat())
             state['history'].append(dict(index=state['index'],attempt=attempt,started_at=w.clock(),tool=tool,args=args))

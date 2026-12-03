@@ -17,11 +17,11 @@ class SkillDeploymentTests(unittest.TestCase):
             def run(*args):return subprocess.run(['bash','-s','--',*args,str(ROOT)],input=script,text=True,capture_output=True,timeout=60)
             result=run();self.assertEqual(result.returncode,0,result.stdout+result.stderr)
             target=Path(directory)/'msp-signals'
-            for name in ('sig015-daily-result-reuse.md','sig015-shared-fbs-balance.md','sig015-zero-stock-cards.md','sig015-persistent-read-transport.md','sig015-read-throughput.md','sig015-initial-read-reuse.md'):
+            for name in ('sig015-daily-result-reuse.md','sig015-shared-fbs-balance.md','sig015-zero-stock-cards.md','sig015-persistent-read-transport.md','sig015-read-throughput.md','sig015-initial-read-reuse.md','sig015-company-read-reuse.md'):
                 self.assertEqual((SKILL/'references'/name).read_bytes(),(target/'references'/name).read_bytes())
             self.assertEqual((SKILL/'scripts/check_sig015_release.py').read_bytes(),(target/'scripts/check_sig015_release.py').read_bytes())
             manifest=json.loads((target/'references/deployment.json').read_text())
-            for name in ('references/sig015-daily-result-reuse.md','references/sig015-shared-fbs-balance.md','scripts/check_sig015_release.py','references/sig015-persistent-read-transport.md','references/sig015-read-throughput.md','references/sig015-initial-read-reuse.md'):
+            for name in ('references/sig015-daily-result-reuse.md','references/sig015-shared-fbs-balance.md','scripts/check_sig015_release.py','references/sig015-persistent-read-transport.md','references/sig015-read-throughput.md','references/sig015-initial-read-reuse.md','references/sig015-company-read-reuse.md'):
                 self.assertEqual(manifest['file_sha256'][name],hashlib.sha256((target/name).read_bytes()).hexdigest())
             before={str(f.relative_to(target)):f.read_bytes() for f in target.rglob('*') if f.is_file()}
             duplicate=run();self.assertNotEqual(duplicate.returncode,0)

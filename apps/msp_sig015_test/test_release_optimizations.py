@@ -3,9 +3,9 @@ import importlib.util,json,shutil,tempfile,unittest
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[2]
-GUIDES=('SIG015_PERSISTENT_READ_TRANSPORT.md','SIG015_READ_THROUGHPUT.md','SIG015_INITIAL_READ_REUSE.md')
-REFS=('sig015-persistent-read-transport.md','sig015-read-throughput.md','sig015-initial-read-reuse.md')
-MODULES=('runtime.py','live.py','distribution_balance.py','persistent_reads.py','stock_read_budget.py','initial_read_reuse.py')
+GUIDES=('SIG015_PERSISTENT_READ_TRANSPORT.md','SIG015_READ_THROUGHPUT.md','SIG015_INITIAL_READ_REUSE.md','SIG015_COMPANY_READ_REUSE.md')
+REFS=('sig015-persistent-read-transport.md','sig015-read-throughput.md','sig015-initial-read-reuse.md','sig015-company-read-reuse.md')
+MODULES=('runtime.py','live.py','distribution_balance.py','persistent_reads.py','stock_read_budget.py','initial_read_reuse.py','read_retry.py','company_read_reuse.py')
 
 
 class OptimizationReleaseTests(unittest.TestCase):
@@ -26,12 +26,12 @@ class OptimizationReleaseTests(unittest.TestCase):
     def installed(self):
         dest=self.root/'installed';dest.mkdir()
         for name in MODULES:shutil.copy2(self.root/'apps/msp_sig015_test'/name,dest/name)
-        (dest/'settings.json').write_text(json.dumps(dict(persistent_read_transport=True,stock_read_budget=True,initial_read_reuse=True,distribution_slice_reads=24)))
+        (dest/'settings.json').write_text(json.dumps(dict(persistent_read_transport=True,stock_read_budget=True,initial_read_reuse=True,company_read_reuse=True,stock_read_retry=True,distribution_slice_reads=24)))
         return dest
 
     def test_complete_source_and_actual_runtime_are_verified(self):
         result=self.verify(self.installed())
-        self.assertEqual(len(result['rules']),3);self.assertEqual(len(result['runtime_sha256']),len(MODULES))
+        self.assertEqual(len(result['rules']),4);self.assertEqual(len(result['runtime_sha256']),len(MODULES))
         self.assertTrue(result['installed_runtime_verified'])
 
     def test_missing_optimization_module_blocks_release(self):
