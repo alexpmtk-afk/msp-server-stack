@@ -10,11 +10,11 @@ class GroupGreetingContract(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         result = subprocess.run(
             [sys.executable, '-m', 'unittest', 'discover', '-s',
-             str(root / 'deploy' / 'group-greetings'), '-p', 'test_templates.py', '-v'],
+             str(root / 'deploy' / 'group-greetings'), '-p', 'test_*.py', '-v'],
             capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('Ran 9 tests', result.stderr)
+        self.assertIn('Ran 15 tests', result.stderr)
 
 
 if __name__ == '__main__':

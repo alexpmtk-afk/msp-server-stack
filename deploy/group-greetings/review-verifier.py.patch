@@ -1,0 +1,39 @@
+--- a/review-complaints/verify_installation.py
++++ b/review-complaints/verify_installation.py
+@@ -12,4 +12,23 @@
+ 
+ def command(args):return subprocess.check_output(args,text=True,timeout=20).strip()
++
++def greeting_overlay(base,hashes):
++    path=base/'greeting-20261203.json'
++    if not path.exists():return dict(hashes),[]
++    overlay=json.loads(path.read_text())
++    assert overlay['policy']=='MSP_GROUP_NAMELESS_GREETING_V1_20261203'
++    for name,key in [('installation.json','base_installation_sha256'),('repair-20261127.json','base_maintenance_sha256')]:
++        assert hashlib.sha256((base/name).read_bytes()).hexdigest()==overlay[key],name
++    result=dict(hashes)
++    for target,change in overlay['sha256_overrides'].items():
++        assert result.get(target)==change['before_sha256'],target
++        result[target]=change['after_sha256']
++    return result,overlay['legacy_group_deliveries']
++
++def group_delivery_matches(delivery,day,added,render,legacy):
++    if delivery[2]==render(added):return True
++    digest=hashlib.sha256(delivery[2].encode()).hexdigest()
++    return any(row['day']==day and str(row['message_id'])==str(delivery[1]) and
++               row['added_rows']==added and row['summary_sha256']==digest for row in legacy)
+ 
+ def main():
+@@ -29,4 +48,5 @@
+         hashes.update(maintenance['sha256_overrides'])
+         root_applied=all(Path(p).exists() and hashlib.sha256(Path(p).read_bytes()).hexdigest()==h for p,h in maintenance['expected_root_sha256'].items())
++    hashes,legacy_groups=greeting_overlay(BASE,hashes)
+     for path,digest in hashes.items():assert hashlib.sha256(Path(path).read_bytes()).hexdigest()==digest, path
+     for args in [['systemctl','--user','is-enabled','msp-reviews-complaints.timer'],['systemctl','is-enabled','msp-wb-reviews-daily.timer']]:assert command(args)=='enabled'
+@@ -45,5 +65,5 @@
+         group_delivery=db.execute("SELECT status,message_id,summary FROM deliveries WHERE day=? AND stage='HERMES_GROUP'",(day,)).fetchone()
+         assert group_delivery and group_delivery[0]=='SENT' and group_delivery[1]
+-        assert group_delivery[2]==w.group_summary(verified_day[0])
++        assert group_delivery_matches(group_delivery,day,verified_day[0],w.group_summary,legacy_groups)
+     assert db.execute("SELECT count(*) FROM decisions WHERE status NOT IN ('WRITTEN','EXCLUDED')").fetchone()[0]==0
+     assert db.execute("SELECT count(*) FROM sheet_writes WHERE status!='VERIFIED'").fetchone()[0]==0

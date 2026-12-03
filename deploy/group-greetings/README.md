@@ -16,7 +16,7 @@ Do not overwrite a live handler with the renderer-only fixtures.
 Run from the repository root:
 
 ```
-python3 -m unittest discover -s deploy/group-greetings -p test_templates.py -v
+python3 -m unittest discover -s deploy/group-greetings -p 'test_*.py' -v
 ```
 
 This executes only AST-extracted renderers with mocked queues and sanitized
@@ -24,6 +24,23 @@ fixtures. It imports no production entrypoints and sends nothing. To exercise
 exact installed/candidate sources, set `MSP_GREETING_SOURCE_DIR` to a directory
 containing `sig013-live.py`, `sig032-workflow.py` and `review-worker.py`.
 The old sources must fail the greeting checks; the new ones must pass.
+
+## Follow-up audit
+
+See [GROUP_GREETING_AUDIT_20261203.md](../../docs/communication/GROUP_GREETING_AUDIT_20261203.md).
+The audit additionally updates the descriptive WB runtime policy and read-only
+diagnostic (`review-policy.json.patch`, `review-verifier.py.patch`), pinned in
+`audit-source-hashes.json`. Six diagnostic regressions supplement the nine
+renderer tests. To test the exact installed diagnostic helpers without its
+Google-reading main, set `MSP_GREETING_DIAGNOSTIC_SOURCE` to verify_installation.py.
+
+The private `greeting-20261203.json` diagnostic overlay must be generated from
+the unchanged installation/repair chain and actual preserved pre-upgrade SQLite
+receipts, never from examples. It contains exact old/new SHA values and the
+known historical day+message_id+count+text-SHA, not a generic old-text exception.
+It is not a new sender or permission to replay any delivery. Missing overlay or
+base-hash drift must fail validation. Do not copy private receipt identifiers
+or workbook locators to GitHub. Preserve the installation/repair originals.
 
 ## Installation contract
 
