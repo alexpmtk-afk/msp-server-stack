@@ -1,0 +1,35 @@
+{
+  "policy": "MSP_GROUP_NAMELESS_GREETING_V1_20261203",
+  "files": [
+    {
+      "name": "sig013-live.py",
+      "target": "sig013-live/live.py",
+      "before_sha256": "152931247f7bc28187d87cee14ae4640282f23986acd6385993060c43ed731ea",
+      "after_sha256": "8575d63a00027e0410ed476796016f8b95b48765ba42a6ceddc7565107ce857d"
+    },
+    {
+      "name": "sig032-workflow.py",
+      "target": "sig032-manager/workflow.py",
+      "before_sha256": "c8a4cf56d68022f3d3d1dd08e6c64c6b290b0b63accf588bbae7c6e5e278473b",
+      "after_sha256": "cf1bfc5345a8d93421e999e3458724278c415e242c24b1f381362ffee80267c6"
+    },
+    {
+      "name": "review-worker.py",
+      "target": "review-complaints/worker.py",
+      "before_sha256": "7026da8ddca5b6a221e16f31cf44127b41c28e0f71f4dda6328c0c9a970b8833",
+      "after_sha256": "6c39d11843340a193020c9d4ccfa2ff818a535bb2226a466caa6cb7f4000fca8"
+    },
+    {
+      "name": "sig013-plugin.py",
+      "target": ".hermes/plugins/msp-sig013-live/__init__.py",
+      "before_sha256": "01cc890ebea3b16f5099ae546cf0d2526285445457c41a903b30348102619e16",
+      "after_sha256": "f0fc0b0c7e086459d98d2ba7e46bcb5c83460d7527501dd84956abccd1a60216"
+    },
+    {
+      "name": "sig032-plugin.py",
+      "target": ".hermes/plugins/msp-sig032-manager/__init__.py",
+      "before_sha256": "e8d86862106cb3f55219a81e037db5619a9ff6f18e8156ef4e7257c8b17f6ebc",
+      "after_sha256": "e402fdf65e3926272bd7b09049c6e4f2dc0d4bdd27412965248e94089172d630"
+    }
+  ]
+}
