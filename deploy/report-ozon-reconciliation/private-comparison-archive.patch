@@ -1,0 +1,15 @@
+--- a/private_comparison.py
++++ b/private_comparison.py
+@@ -61,6 +61,12 @@
+     if instant.astimezone(ZoneInfo('Europe/Moscow')).date()<ENABLED_FROM:return None,{'status':'NOT_YET_ENABLED'}
+     root=Path(root)
+     snapshot,source_error=load_api(payload['date'])
++    if not source_error:
++        try:
++            import archive_api_recovery
++            snapshot=archive_api_recovery.recover(snapshot,payload['date'],instant)
++        except Exception as exc:
++            snapshot=dict(snapshot,archive_recovery_error='RECOVERY_HOOK_'+type(exc).__name__)
+     identity=hashlib.sha256(json.dumps(payload,ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:16]
+     directory=root/'reconciliation'
+     request_path=directory/(payload['date']+'_'+identity+'.request.json')
