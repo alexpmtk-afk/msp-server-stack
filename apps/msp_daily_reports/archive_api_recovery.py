@@ -64,11 +64,11 @@ def read_cabinet(cabinet,report_day,now,read_active):
     if observed>now or observed.astimezone(MSK).date()!=now.astimezone(MSK).date():raise ValueError('archive not fresh')
     coverage={}
     for day in required:
-        path=OUTBOX/('daily-'+day+'.json');trusted(path,{0});receipt=json.loads(path.read_text())
+        path=OUTBOX/('daily-'+day+'.json');trusted(path,{0});receipt_raw=path.read_bytes();receipt=json.loads(receipt_raw)
         if receipt.get('kind')!='daily' or receipt.get('day')!=day:raise ValueError('coverage identity mismatch')
         matches=[i for i in receipt['items'] if i.get('cabinet')==cabinet]
         if len(matches)!=1 or matches[0].get('status')!='VERIFIED' or matches[0].get('start')!=day or matches[0].get('end')!=day or instant(matches[0]['last_checked_at'])>now:raise ValueError('coverage not verified')
-        coverage[day]=hashlib.sha256(path.read_bytes()).hexdigest()
+        coverage[day]=hashlib.sha256(receipt_raw).hexdigest()
     records=[]
     for row in csv.DictReader(io.StringIO(raw.decode('utf-8-sig')),delimiter=';'):
         r=json.loads(row['_raw_json'])

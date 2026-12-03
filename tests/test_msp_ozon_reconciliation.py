@@ -1,5 +1,9 @@
-import copy,unittest
+import copy,csv,io,json,unittest
+from collections import Counter
 from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 from apps.msp_daily_reports import api_metrics
 
 
@@ -68,6 +72,35 @@ class ArchiveRecoveryTests(unittest.TestCase):
             if field=='provider_error':old['components']['ozon_dmitrieva']['errors']=['HTTP_403']
             if field=='financial_control':c['all_row_components_equal_total']=False
             with self.subTest(field=field):self.assertIsNone(recovery.apply_archive(old,archive,now)['components']['ozon_dmitrieva']['realization'])
+
+
+class ArchiveReadTests(unittest.TestCase):
+    def read(self,missing_coverage=False):
+        from apps.msp_daily_reports import archive_api_recovery as recovery
+        cab='ozon_dmitrieva';r=record();stream=io.StringIO()
+        columns=['cabinet','date','accrual_id','currency','total_amount','_raw_json']
+        writer=csv.DictWriter(stream,fieldnames=columns,delimiter=';');writer.writeheader()
+        writer.writerow(dict(zip(columns,[cab,r['date'],str(r['accrual_id']),'RUB','70',json.dumps(r)])))
+        active={'generation':'a'*32,'manifest_sha256':'b'*64,'files':{'data.csv':stream.getvalue().encode(),'data.csv.meta.json':json.dumps({'dataset':'ozon_current_accruals','cabinet':cab,'period':'2026-12','updated_at_utc':'2026-12-03T08:20:00+03:00'}).encode()}}
+        calls=Counter()
+        def raw(path):
+            calls[path.name]+=1
+            if path.name=='CURRENT.json':return b'{}'
+            day=path.name.removeprefix('daily-').removesuffix('.json')
+            return json.dumps({'kind':'daily','day':day,'items':[{'cabinet':cab,'status':'UNKNOWN' if missing_coverage and day=='2026-12-01' else 'VERIFIED','start':day,'end':day,'last_checked_at':'2026-12-03T08:20:00+03:00'}]}).encode()
+        with patch.object(recovery,'trusted'),patch.object(recovery.pwd,'getpwnam',return_value=SimpleNamespace(pw_uid=42)),patch.object(Path,'read_bytes',raw),patch.object(Path,'read_text',lambda path,*a,**kw:raw(path).decode()):
+            result=recovery.read_cabinet(cab,'2026-12-02',datetime.fromisoformat('2026-12-03T09:35:00+03:00'),lambda *a:active)
+        return result,calls
+
+    def test_hash_exact_checked_receipt_bytes_once_not_a_second_observation(self):
+        result,calls=self.read()
+        self.assertEqual(result['realization'],'100')
+        self.assertTrue(result['all_row_components_equal_total'])
+        self.assertEqual(calls['daily-2026-12-01.json'],1)
+        self.assertEqual(calls['daily-2026-12-02.json'],1)
+
+    def test_missing_one_daily_coverage_blocks_an_otherwise_valid_metric(self):
+        with self.assertRaises(ValueError):self.read(missing_coverage=True)
 
 
 if __name__=='__main__':unittest.main()
