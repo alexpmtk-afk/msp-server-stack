@@ -1,3 +1,8 @@
 # Exact false positive: public event-kind literal sig002_recommendation, not a credential.
 # Verified source AST at the reported call site. No rule/path-wide suppression.
 85633b7bf27d1d2067131fd1825a1c8f7600630d:apps/msp_sig002_production_live/notifier_candidate.py:generic-api-key:200
+# Exact reported fingerprint for two verified public unit SHA-256 values,
+# manifest lines 15/16 in c0fe405; matches installed service/timer bytes.
+# No credentials, rule-wide or path-wide suppression; keep old commit history.
+c0fe4054562510c55fc1096a11ebbdb24c2be726:deploy/token-check-recovery/manifest.json:generic-api-key:15
+c0fe4054562510c55fc1096a11ebbdb24c2be726:deploy/token-check-recovery/manifest.json:generic-api-key:16

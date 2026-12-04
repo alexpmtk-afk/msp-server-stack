@@ -1,0 +1,20 @@
+{
+  "rule": "MSP_TOKEN_TECHNICAL_RECOVERY_V1_20261204",
+  "files": {
+    "token_checks.py": {
+      "before": "6616d1cbdcdd040614f4eb6ed95aff1d831c0fdc2ab22425e0de0d7a58845edd",
+      "after": "597a6065ae981a2dd0b3d277163d7efa325c7f39f46c3587b6585f79d0d51a1f"
+    },
+    "runtime.py": {
+      "before": "4f5c3ae7434739b47f12a60371157dc79a382e0b27504f73acb99a4a1a87d03b",
+      "after": "baf70b29ddfd15361696ab7e4d41bae11d527df643ba6974410edae878d3ee5e"
+    }
+  },
+  "installation_before": "bc4421154ffb584c1f46a7ee442072cf5634249ddec653a87673d28f4e638349",
+  "unchanged": {
+    "etc/systemd/system/msp-cabinet-token-checks.service": "a32665cf87e6a8338b4943eea2952c45ffac6cba4498722d297377392834d5bb",
+    "etc/systemd/system/msp-cabinet-token-checks.timer": "b048a2e68673800f7abb90262996d83abe79b2656ad30873cf73eed7d5793678",
+    "usr/local/lib/msp-cabinet-token-checks/identity_probe.py": "bfc4df2c61cc27b49f9923aa20c866a31ae51a612aead0f86bd6bbb5937af135",
+    "usr/local/lib/msp-cabinet-token-checks/transport.json": "f80ff6ff6ddcd558818f2f0e5eef3b9c789ed7cc2931db95da7f71a63ffe3360"
+  }
+}
