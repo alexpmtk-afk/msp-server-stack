@@ -530,7 +530,7 @@ class LiveWorker(base.Worker):
                 if not item['projected']:self.project(item)
         try:from . import partial_batches as batches
         except ImportError:import partial_batches as batches
-        if batches.active(self,source):
+        if batches.exists(self.db,source['id']) or batches.active(self,source):
             batches.plan(self,source)
             if batches.exists(self.db,source['id']):
                 batches.deliver(self,source)

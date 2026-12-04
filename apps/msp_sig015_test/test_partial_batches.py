@@ -262,6 +262,16 @@ class PartialBatchTests(unittest.TestCase):
         self.assertEqual(len(self.f.journal.rows), 2)
         self.assertEqual(self.h.decision()['state'], 'done')
 
+    def test_existing_stage_never_falls_back_to_legacy_when_flag_disabled(self):
+        self.complete_cards(1)
+        self.w.process_source(self.source)
+        self.w.settings['partial_human_batches'] = False
+        self.h.click('n')
+        self.w.process_source(self.source)
+        self.assertEqual(self.f.f.db.execute('SELECT count(*) FROM sig015_test_outbox').fetchone()[0], 0)
+        self.assertEqual(len(self.f.f.sent), 5)
+        self.assertNotIn('9000', self.f.f.sent[-1]['text'])
+
     def test_concurrent_planners_reserve_only_one_batch(self):
         import concurrent.futures
         import sqlite3
