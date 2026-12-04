@@ -1,6 +1,7 @@
 # Cabinet token recovery — bounded read-only repair
 
-Prepared, not installed. Canon: `docs/communication/CABINET_TOKEN_CHECK_RECOVERY_20261204.md`.
+Installed 2026-12-04; both runtime hashes/receipt independently read back.
+Awaiting the next scheduled cycle, not another installation. Canon: `docs/communication/CABINET_TOKEN_CHECK_RECOVERY_20261204.md`.
 `before/` is the exact installed two-file baseline, `candidate/` the replacement.
 No credentials, provider bodies, business data or Telegram history are included.
 
