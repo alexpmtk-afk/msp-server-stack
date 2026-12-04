@@ -15,6 +15,8 @@ import tempfile
 import time
 import socket
 import ssl
+import select
+import signal
 from typing import Any
 import urllib.error
 import urllib.request
@@ -60,7 +62,55 @@ def trusted(path, *, uid=0, private=False):
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):raise ValueError('Redirect blocked')
 
-def request(market, cred):
+def bounded_call(call, timeout):
+    # Socket timeouts are per operation, not a whole-request deadline. Keep
+    # all DNS/TLS/headers/body work in one disposable, privilege-inheriting
+    # child; only bounded JSON crosses the private pipe. No keys on disk/argv.
+    deadline=time.monotonic()+timeout
+    read_fd,write_fd=os.pipe()
+    try:pid=os.fork()
+    except BaseException:
+        os.close(read_fd);os.close(write_fd)
+        raise ProbeFailure('REQUEST_OUTCOME_UNKNOWN') from None
+    if pid==0:
+        os.close(read_fd)
+        try:
+            try:packet={'response':call()}
+            except ProbeFailure as exc:packet={'error':exc.code}
+            except BaseException:packet={'error':'REQUEST_OUTCOME_UNKNOWN'}
+            try:raw=json.dumps(packet,allow_nan=False).encode()
+            except BaseException:raw=b'{"error":"REQUEST_OUTCOME_UNKNOWN"}'
+            if len(raw)>524288:raw=b'{"error":"REQUEST_OUTCOME_UNKNOWN"}'
+            while raw:raw=raw[os.write(write_fd,raw):]
+        except BaseException:pass
+        finally:
+            os.close(write_fd);os._exit(0)
+    os.close(write_fd)
+    raw=bytearray()
+    try:
+        while True:
+            remaining=deadline-time.monotonic()
+            if remaining<=0 or not select.select([read_fd],[],[],remaining)[0]:
+                raise ProbeFailure('REQUEST_OUTCOME_UNKNOWN')
+            chunk=os.read(read_fd,65536)
+            if not chunk:break
+            raw.extend(chunk)
+            if len(raw)>524288:raise ProbeFailure('REQUEST_OUTCOME_UNKNOWN')
+        try:packet=json.loads(raw,object_pairs_hook=unique)
+        except (ValueError,UnicodeError):raise ProbeFailure('REQUEST_OUTCOME_UNKNOWN') from None
+        if not isinstance(packet,dict):raise ProbeFailure('REQUEST_OUTCOME_UNKNOWN')
+        if set(packet)=={'error'}:raise ProbeFailure(packet['error'])
+        if set(packet)!={'response'} or not isinstance(packet['response'],list) or len(packet['response'])!=3:
+            raise ProbeFailure('REQUEST_OUTCOME_UNKNOWN')
+        return tuple(packet['response'])
+    finally:
+        os.close(read_fd)
+        try:
+            if os.waitpid(pid,os.WNOHANG)[0]==0:
+                os.kill(pid,signal.SIGKILL);os.waitpid(pid,0)
+        except (ChildProcessError,ProcessLookupError):pass
+
+def request(market, cred, *, timeout=15):
     if market=='wb' and set(cred)=={'token'}:
         url='https://common-api.wildberries.ru/ping';data=None
         headers={'Authorization':cred['token'],'Accept':'application/json'}
@@ -68,10 +118,16 @@ def request(market, cred):
         url='https://api-seller.ozon.ru/v1/roles';data=b'{}'
         headers={'Client-Id':cred['client_id'],'Api-Key':cred['api_key'],'Content-Type':'application/json','Accept':'application/json'}
     else:raise ValueError('Endpoint scope denied')
-    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+    if type(timeout) not in (int,float) or not 0<timeout<=15:raise ValueError('Timeout scope denied')
     req=urllib.request.Request(url,data=data,headers=headers,method='GET' if market=='wb' else 'POST')
+    return bounded_call(lambda:request_once(req),timeout)
+
+def request_once(req):
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+    response_started=False
     try:
         with opener.open(req,timeout=15) as f:
+            response_started=True
             raw=f.read(262145)
             if len(raw)>262144:raise ValueError('Response limit')
             try:body=json.loads(raw,object_pairs_hook=unique)
@@ -82,13 +138,16 @@ def request(market, cred):
         e.close();return code,None,{'retry_after':pause}
     except urllib.error.URLError as e:
         reason=e.reason
-        code=('TLS_CERTIFICATE_ERROR' if isinstance(reason,ssl.SSLCertVerificationError) else
+        code=('REQUEST_OUTCOME_UNKNOWN' if response_started else
+              'TLS_CERTIFICATE_ERROR' if isinstance(reason,ssl.SSLCertVerificationError) else
               'DNS_ERROR' if isinstance(reason,socket.gaierror) else
-              'REQUEST_TIMEOUT' if isinstance(reason,TimeoutError) else 'CONNECTION_ERROR')
+              'CONNECTION_ERROR' if isinstance(reason,ConnectionRefusedError) else 'REQUEST_OUTCOME_UNKNOWN')
         raise ProbeFailure(code) from None
-    except TimeoutError:raise ProbeFailure('REQUEST_TIMEOUT') from None
-    except ssl.SSLCertVerificationError:raise ProbeFailure('TLS_CERTIFICATE_ERROR') from None
-    except OSError:raise ProbeFailure('CONNECTION_ERROR') from None
+    except TimeoutError:raise ProbeFailure('REQUEST_OUTCOME_UNKNOWN') from None
+    except ssl.SSLCertVerificationError:
+        raise ProbeFailure('REQUEST_OUTCOME_UNKNOWN' if response_started else 'TLS_CERTIFICATE_ERROR') from None
+    except OSError as exc:
+        raise ProbeFailure('CONNECTION_ERROR' if not response_started and isinstance(exc,ConnectionRefusedError) else 'REQUEST_OUTCOME_UNKNOWN') from None
 
 def collect(root, load_credentials, now, send, *, sleep=None, clock=None):
     start=time.monotonic()
@@ -105,7 +164,13 @@ def collect(root, load_credentials, now, send, *, sleep=None, clock=None):
         if len(rows)!=6 or tuple(r['cabinet'] for r in rows)!=CABINETS:raise ValueError('Run coverage')
         if saved['stage']!='COMPLETE':
             for r in rows:
-                if r['auth']=='NOT_CHECKED':r['code']='INTERRUPTED'
+                r.pop('next_check_at',None)
+                if r['cabinet']==saved.get('in_flight_cabinet'):
+                    r.update(auth='UNKNOWN',code='INTERRUPTED',http_status=None)
+                    if r.get('attempt_history') and r['attempt_history'][-1].get('state')=='STARTED':
+                        r['attempt_history'][-1].update(state='INTERRUPTED',finished_at=clock().isoformat(),code='INTERRUPTED')
+                elif r['auth']=='NOT_CHECKED':r['code']='INTERRUPTED'
+            saved.pop('in_flight_cabinet',None)
             saved['stage']='COMPLETE';atomic(private,saved)
     else:
         rows=[dict(cabinet=c,auth='NOT_CHECKED',code='INTERRUPTED',expires_at=None,expiry_source=None,http_status=None,checked_at=now.isoformat()) for c in CABINETS]

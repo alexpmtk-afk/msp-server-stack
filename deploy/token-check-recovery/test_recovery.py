@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import socket
+import time
+import urllib.error
 import sys
 import tempfile
 import unittest
@@ -168,6 +170,70 @@ class Recovery(unittest.TestCase):
         before = (user / '2026-12-04.json').read_bytes()
         self.assertEqual(runtime.deliver(user, doc, clock.now(), lambda *_: self.fail('No Telegram replay')), 'SENT')
         self.assertEqual((user / '2026-12-04.json').read_bytes(), before)
+
+    def test_slow_response_has_a_hard_whole_request_deadline(self):
+        class SlowResponse:
+            status=200;headers={}
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def read(self,*args):time.sleep(2);return b'{"Status":"OK"}'
+        with patch.object(runtime.urllib.request,'build_opener') as opener:
+            opener.return_value.open.return_value=SlowResponse()
+            start=time.monotonic()
+            with self.assertRaises(checks.ProbeFailure) as raised:
+                runtime.request('wb',{'token':'fixture'},timeout=0.05)
+            self.assertEqual(raised.exception.code,'REQUEST_OUTCOME_UNKNOWN')
+            self.assertLess(time.monotonic()-start,0.5)
+
+    def test_response_read_timeout_is_not_replayed(self):
+        class TimeoutResponse:
+            status=200;headers={}
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def read(self,*args):raise TimeoutError('secret response read details')
+        clock=Clock()
+        with patch.object(runtime.urllib.request,'build_opener') as opener:
+            opener.return_value.open.return_value=TimeoutResponse()
+            doc=runtime.collect(self.root,credentials,NOW,runtime.request,sleep=clock.sleep,clock=clock.now)
+        self.assertTrue(all(r['attempt_count']==1 for r in doc['items']))
+        self.assertTrue(all(r['code']=='REQUEST_OUTCOME_UNKNOWN' for r in doc['items']))
+        self.assertNotIn('secret',json.dumps(doc))
+
+    def test_crash_during_retry_marks_the_latest_attempt_interrupted(self):
+        clock=Clock();calls=0
+        def send(market,cred):
+            nonlocal calls
+            calls+=1
+            if calls>len(checks.CABINETS):raise KeyboardInterrupt()
+            return 503,None
+        with self.assertRaises(KeyboardInterrupt):
+            runtime.collect(self.root,credentials,NOW,send,sleep=clock.sleep,clock=clock.now)
+        doc=runtime.collect(self.root,lambda:self.fail('No secret reread'),NOW,lambda *_:self.fail('No replay'))
+        interrupted=[r for r in doc['items'] if r['attempt_history'][-1]['state']=='INTERRUPTED']
+        self.assertEqual(len(interrupted),1)
+        self.assertEqual(interrupted[0]['code'],'INTERRUPTED')
+        self.assertEqual(interrupted[0]['auth'],'UNKNOWN')
+        self.assertEqual(interrupted[0]['attempt_history'][0]['code'],'HTTP_503')
+
+    def test_bounded_request_preserves_success_and_expiry(self):
+        class Response:
+            status=200;headers={}
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+            def read(self,*args):return b'{"roles":[],"expires_at":"2027-01-15T08:00:00Z"}'
+        with patch.object(runtime.urllib.request,'build_opener') as opener:
+            opener.return_value.open.return_value=Response()
+            row=checks.probe('ozon_dmitrieva',credentials()['ozon_dmitrieva'],NOW,runtime.request)
+        self.assertEqual(row['auth'],'ACCEPTED')
+        self.assertEqual(row['expires_at'],'2027-01-15T08:00:00+00:00')
+
+    def test_only_confirmed_pre_send_dns_failure_is_retried(self):
+        clock=Clock()
+        with patch.object(runtime.urllib.request,'build_opener') as opener:
+            opener.return_value.open.side_effect=urllib.error.URLError(socket.gaierror(-2,'fixture'))
+            doc=runtime.collect(self.root,credentials,NOW,runtime.request,sleep=clock.sleep,clock=clock.now)
+        self.assertTrue(all(r['attempt_count']==3 for r in doc['items']))
+        self.assertTrue(all(r['code']=='DNS_ERROR' for r in doc['items']))
 
 
 def accepted_sender(market, cred): return accepted(market)

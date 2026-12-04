@@ -13,11 +13,11 @@ CABINETS = WB + OZ
 RULE = 'MSP_CABINET_TOKEN_CHECKS_V1_20261130'
 
 RETRYABLE = {'HTTP_408', 'HTTP_425', 'HTTP_429', 'HTTP_500', 'HTTP_502', 'HTTP_503', 'HTTP_504',
-             'DNS_ERROR', 'CONNECTION_ERROR', 'REQUEST_TIMEOUT'}
+             'DNS_ERROR', 'CONNECTION_ERROR'}
 
 class ProbeFailure(Exception):
     def __init__(self, code):
-        self.code = code if code in RETRYABLE | {'TLS_CERTIFICATE_ERROR', 'BAD_RESPONSE'} else 'TRANSPORT_OR_RESPONSE_ERROR'
+        self.code = code if code in RETRYABLE | {'TLS_CERTIFICATE_ERROR', 'BAD_RESPONSE', 'REQUEST_OUTCOME_UNKNOWN'} else 'TRANSPORT_OR_RESPONSE_ERROR'
         super().__init__(self.code)
 
 def retry_after(value, now):
@@ -105,6 +105,7 @@ REASONS = {'HTTP_401':'ключ отклонён; требуется прове�
            'DNS_ERROR':'проверка не подтверждена: не удалось определить адрес сервиса',
            'CONNECTION_ERROR':'проверка не подтверждена: соединение с сервисом не установлено',
            'REQUEST_TIMEOUT':'проверка не подтверждена: сервис не ответил вовремя',
+           'REQUEST_OUTCOME_UNKNOWN':'проверка не подтверждена: ответ не получен, исход запроса неизвестен',
            'TLS_CERTIFICATE_ERROR':'проверка не подтверждена: не удалось проверить защищённое соединение'}
 
 def render(doc, now):
