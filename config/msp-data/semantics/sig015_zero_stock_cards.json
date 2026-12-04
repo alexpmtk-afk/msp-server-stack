@@ -340,5 +340,18 @@
     ],
     "retry_business_commands": false,
     "old_signal_replay": false
+  },
+  "partial_human_batches": {
+    "rule": "MSP_HUMAN_WAIT_PARTIAL_BATCH_V1_20261204",
+    "guide": "docs/signals/HUMAN_WAIT_PARTIAL_BATCHES.md",
+    "exact_item_claims": true,
+    "legacy_outbox_immutable": true,
+    "unknown_never_replay": true,
+    "all_technical_checks_preserved": true,
+    "original_parent_only": true,
+    "whole_signal_reuse_requires_all_items_and_deliveries": true,
+    "implemented_handlers": [
+      "SIG-015"
+    ]
   }
 }

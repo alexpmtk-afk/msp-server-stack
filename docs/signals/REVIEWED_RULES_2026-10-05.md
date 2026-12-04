@@ -1,5 +1,10 @@
 # Reviewed signal rules — 2026-10-05
 
+## Приоритет владельца04.12 — независимые итоги при human wait
+
+MSP_HUMAN_WAIT_PARTIAL_BATCH_V1_20261204: канон docs/signals/HUMAN_WAIT_PARTIAL_BATCHES.md. Завершённые позиции не ждут ответа/подтверждения/уточнения человека по другим: общий поартикульный реестр + Google daily-upsert/readback + итог владельцу и точному главному оригиналу. Ожидающие остаются связанными подзадачами с причиной/исходным временем; владелец видит остаток, не ложное полное завершение. После ответа только остаток и связанный итог без повтора выполненного. Отдельные durable batch/outbox/claims с exact coverage, immutable text, send-response/readback; sending/uncertain не повторять. Технические проверки, разрешения и согласования прежние. Daily-reuse не принимает partially delivered whole signal. Реализован SIG015; другие handlers этим не объявляются внедрёнными. Старые outbox/команды/Google/сообщения, включая signal214, не переигрывать; новый cutoff/миграция с backup/lock, установка по acceptance.json.
+
+
 These are the six signal types that were explicitly discussed with the user and partially reviewed on REMOTE. They are decision/routing instructions only. Automatic execution is disabled until approved API/MCP action tools and result verification are available.
 
 ## 1. SIG-002 — «Поднять цену»

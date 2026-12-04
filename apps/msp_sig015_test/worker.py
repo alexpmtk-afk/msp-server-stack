@@ -651,14 +651,18 @@ class Worker:
     def discussion_independent(self, source):
         return False
 
-    def deliver(self, source):
-        # A prior uncertain part blocks the rest of that destination forever (manual review).
-        rows = self.db.execute("SELECT * FROM sig015_test_outbox WHERE signal_id=? AND state='pending' ORDER BY CASE destination WHEN 'owner' THEN 0 ELSE 1 END,part", (source['id'],)).fetchall()
+    def deliver(self, source, *, stage_batch=None):
+        # Identifiers are closed constants, never external SQL input. Stages are
+        # independently ordered; uncertainty never releases an item claim.
+        table = 'sig015_stage_outbox' if stage_batch is not None else 'sig015_test_outbox'
+        scope = 'signal_id=? AND batch_id=?' if stage_batch is not None else 'signal_id=?'
+        params = (source['id'], stage_batch) if stage_batch is not None else (source['id'],)
+        rows = self.db.execute(f"SELECT * FROM {table} WHERE {scope} AND state='pending' ORDER BY CASE destination WHEN 'owner' THEN 0 ELSE 1 END,part", params).fetchall()
         for row in rows:
-            if self.db.execute("SELECT 1 FROM sig015_test_outbox WHERE signal_id=? AND destination=? AND part<? AND state!='sent'", (source['id'], row['destination'], row['part'])).fetchone():
+            if self.db.execute(f"SELECT 1 FROM {table} WHERE {scope} AND destination=? AND part<? AND state!='sent'", (*params, row['destination'], row['part'])).fetchone():
                 continue
             if row['destination'] == 'discussion':
-                if not self.discussion_independent(source) and self.db.execute("SELECT 1 FROM sig015_test_outbox WHERE signal_id=? AND destination='owner' AND state!='sent'", (source['id'],)).fetchone():
+                if stage_batch is None and not self.discussion_independent(source) and self.db.execute("SELECT 1 FROM sig015_test_outbox WHERE signal_id=? AND destination='owner' AND state!='sent'", (source['id'],)).fetchone():
                     continue
                 try:
                     parent = self.parent(source)
@@ -666,6 +670,10 @@ class Worker:
                     parent = None
                 if type(parent) is not int or parent <= 0:
                     continue
+                if stage_batch is not None:
+                    pinned = self.db.execute("SELECT DISTINCT parent_id FROM sig015_stage_outbox WHERE signal_id=? AND parent_id IS NOT NULL", (source['id'],)).fetchall()
+                    if any(r[0] != parent for r in pinned):
+                        continue
                 chat = DISCUSSION
             else:
                 parent, chat = None, OWNER
@@ -677,13 +685,13 @@ class Worker:
             if utf16len(row['text']) > 3900:
                 raise ValueError('Message over limit; never truncate')
             with self.db:
-                changed = self.db.execute("UPDATE sig015_test_outbox SET state='sending',attempted_at=?,parent_id=? WHERE outbox_key=? AND state='pending'", (self.clock(), parent, row['outbox_key'])).rowcount
+                changed = self.db.execute(f"UPDATE {table} SET state='sending',attempted_at=?,parent_id=? WHERE outbox_key=? AND state='pending'", (self.clock(), parent, row['outbox_key'])).rowcount
             if not changed:
                 continue
             try:
                 response = self.api('sendMessage', args)
                 with self.db:
-                    self.db.execute('UPDATE sig015_test_outbox SET response_json=? WHERE outbox_key=?', (js(response), row['outbox_key']))
+                    self.db.execute(f'UPDATE {table} SET response_json=? WHERE outbox_key=?', (js(response), row['outbox_key']))
                 mid = self.validate_message(response, args, sending=True)
                 try:
                     readback = self.api('editMessageText', dict(chat_id=chat, message_id=mid, text=row['text'], disable_web_page_preview='true'))
@@ -693,7 +701,7 @@ class Worker:
                         raise
                     readback = dict(same_text_not_modified=True, message_id=mid)
                 with self.db:
-                    self.db.execute("UPDATE sig015_test_outbox SET state='sent',verified_at=?,readback_json=?,error=NULL WHERE outbox_key=?", (self.clock(), js(readback), row['outbox_key']))
+                    self.db.execute(f"UPDATE {table} SET state='sent',verified_at=?,readback_json=?,error=NULL WHERE outbox_key=?", (self.clock(), js(readback), row['outbox_key']))
                     self.registry.event(self.db, key=row['outbox_key'] + ':sent', kind='sig015_test_result_' + row['destination'],
                         payload=dict(response=response, readback=readback, readback_verified=True, source_post_id=source['message_id'], parent_id=parent),
                         sid=source['id'], at=self.clock(), chat=str(chat), mid=mid)
@@ -701,8 +709,8 @@ class Worker:
             except Exception as exc:
                 self.db.rollback()
                 with self.db:
-                    self.db.execute("UPDATE sig015_test_outbox SET state='uncertain',error=? WHERE outbox_key=?", (type(exc).__name__, row['outbox_key']))
-                if row['destination']=='owner' and self.discussion_independent(source):
+                    self.db.execute(f"UPDATE {table} SET state='uncertain',error=? WHERE outbox_key=?", (type(exc).__name__, row['outbox_key']))
+                if row['destination']=='owner' and (stage_batch is not None or self.discussion_independent(source)):
                     continue
                 break
 

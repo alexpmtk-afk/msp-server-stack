@@ -51,6 +51,8 @@ def main():
     p.add_argument('--installed-runtime',type=Path,help='Read-only exact code and feature check of an installed runtime')
     args=p.parse_args();root=args.root.resolve();sys.path.insert(0,str(root))
     optimization=verify_read_optimizations(root,args.installed_runtime)
+    from scripts.check_sig015_partial_batches import verify as verify_partial_batches
+    partial=verify_partial_batches(root,args.installed_runtime)
     rule='SIG015_DAILY_IDENTICAL_RESULT_REUSE_V1_20261201'
     agents=(root/'AGENTS.md').read_text()
     assert rule in agents and 'SIG015_JOURNAL_EVERY_SOURCE_CARD_V1_20261201' in agents
@@ -76,7 +78,7 @@ def main():
         tree=ast.parse((runtime/name).read_text())
         assert any(isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='valid_case_action' for n in ast.walk(tree)),name
     if args.contracts_only:
-        print(json.dumps(dict(offline=True,contracts=True,live_calls=0,read_optimizations=optimization)))
+        print(json.dumps(dict(offline=True,contracts=True,live_calls=0,read_optimizations=optimization,partial_batches=partial)))
         return 0
     names=['apps.msp_sig015_test.'+f.stem for f in sorted(runtime.glob('test_*.py')) if not(args.system and f.name=='test_human_gateway.py')]
     result=unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromNames(names))

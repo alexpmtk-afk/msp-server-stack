@@ -8,6 +8,10 @@ metadata:
   hermes:
     tags: [msp, signals, marketplace, telegram, stock, price, production, fbs, fbo, advertising, drr, сигналы, поднять-цену, низкий-остаток]
 ---
+## Приоритет владельца04.12 — независимые итоги при human wait
+
+MSP_HUMAN_WAIT_PARTIAL_BATCH_V1_20261204: канон docs/signals/HUMAN_WAIT_PARTIAL_BATCHES.md. Завершённые позиции не ждут ответа/подтверждения/уточнения человека по другим: общий поартикульный реестр + Google daily-upsert/readback + итог владельцу и точному главному оригиналу. Ожидающие остаются связанными подзадачами с причиной/исходным временем; владелец видит остаток, не ложное полное завершение. После ответа только остаток и связанный итог без повтора выполненного. Отдельные durable batch/outbox/claims с exact coverage, immutable text, send-response/readback; sending/uncertain не повторять. Технические проверки, разрешения и согласования прежние. Daily-reuse не принимает partially delivered whole signal. Реализован SIG015; другие handlers этим не объявляются внедрёнными. Старые outbox/команды/Google/сообщения, включая signal214, не переигрывать; новый cutoff/миграция с backup/lock, установка по acceptance.json.
+
 # МСП — обработка сигналов Marketplace
 
 SIG015_INITIAL_READ_REUSE_V1_20261203: references/sig015-initial-read-reuse.md, references/sig015-release-readiness.md. SIG015_COMPANY_INITIAL_REUSE_V1_20261203: references/sig015-company-read-reuse.md. Только initial/same-signal+scope; unknown/retry/control/команды не кэшировать.
