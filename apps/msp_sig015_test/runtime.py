@@ -35,6 +35,8 @@ DEFAULTS = dict(
     mcp_failure_retry=True,
     shared_distribution_balance=False,
     daily_result_reuse=False,
+    partial_human_batches=False,
+    partial_human_cutoff=None,
     persistent_read_transport=False,
     stock_read_budget=False,
     initial_read_reuse=False,
@@ -161,9 +163,12 @@ def settings_for(path):
     settings: dict[str, Any] = dict(DEFAULTS, **supplied)
     if worker.stamp(settings['cutoff']) < worker.stamp(worker.CUTOFF):
         raise ValueError('Cannot move cutoff before owner authorization')
-    for flag in ('enabled', 'test_mode', 'live_mode', 'available_stock_policy', 'mcp_failure_retry', 'shared_distribution_balance', 'daily_result_reuse', 'persistent_read_transport', 'stock_read_budget', 'initial_read_reuse', 'company_read_reuse'):
+    for flag in ('enabled', 'test_mode', 'live_mode', 'available_stock_policy', 'mcp_failure_retry', 'shared_distribution_balance', 'daily_result_reuse', 'persistent_read_transport', 'stock_read_budget', 'initial_read_reuse', 'company_read_reuse', 'partial_human_batches'):
         if type(settings[flag]) is not bool:
             raise ValueError(flag + ' must be a JSON boolean')
+    if settings['partial_human_batches']:
+        if not settings['live_mode'] or not settings['live_cutoff'] or not settings['partial_human_cutoff'] or worker.stamp(settings['partial_human_cutoff']) < worker.stamp(settings['live_cutoff']):
+            raise ValueError('Partial human batches require explicit LIVE cutoff without historical replay')
     if settings['stock_read_budget'] and not settings['persistent_read_transport']:raise ValueError('Stock budget requires protected persistent reads')
     if settings['company_read_reuse'] and settings['stock_read_retry'] is not True:raise ValueError('Company reuse requires initial stock retry')
     if type(settings['distribution_slice_reads']) is not int or not 1<=settings['distribution_slice_reads']<=24:raise ValueError('Distribution slice must be 1..24 reads')
@@ -183,7 +188,7 @@ def status(settings):
     # Read-only: never initialize/migrate/recover, even if tables do not yet exist.
     with closing(sqlite3.connect(Path(settings['registry_db']).resolve().as_uri() + '?mode=ro', uri=True)) as db:
         result = {}
-        for table in ('sig015_test_sources', 'sig015_test_items', 'sig015_test_outbox'):
+        for table in ('sig015_test_sources', 'sig015_test_items', 'sig015_test_outbox', 'sig015_stage_outbox', 'sig015_live_operations'):
             if not db.execute('SELECT 1 FROM sqlite_master WHERE type=? AND name=?', ('table', table)).fetchone():
                 result[table] = dict(installed=False)
             elif table == 'sig015_test_sources':

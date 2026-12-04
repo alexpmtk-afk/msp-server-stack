@@ -528,6 +528,13 @@ class LiveWorker(base.Worker):
             if item['state']=='done':
                 human.finalize(self,item)
                 if not item['projected']:self.project(item)
+        try:from . import partial_batches as batches
+        except ImportError:import partial_batches as batches
+        if batches.active(self,source):
+            batches.plan(self,source)
+            if batches.exists(self.db,source['id']):
+                batches.deliver(self,source)
+                return
         self.plan_report(source);self.deliver(source)
 
     def cycle(self) -> Any:

@@ -73,6 +73,26 @@ class ReuseTests(unittest.TestCase):
         db.commit();return original
     def source(self,sid=3):return dict(self.f.f.db.execute('SELECT * FROM signals WHERE id=?',(sid,)).fetchone())
     def item(self,sid=3):return dict(self.f.f.db.execute('SELECT * FROM sig015_test_items WHERE signal_id=?',(sid,)).fetchone())
+    def test_complete_stage_anchor_reuses_but_partial_signal_never_does(self):
+        from apps.msp_sig015_test import partial_batches as batches
+        batches.schema(self.f.f.db)
+        db = self.f.f.db
+        db.execute('DELETE FROM sig015_test_outbox WHERE signal_id=2')
+        db.execute("INSERT INTO sig015_result_batches VALUES('fixture-stage',2,1,'{}','[]',?)", (self.f.clock,))
+        item = self.item(2)
+        db.execute('INSERT INTO sig015_result_claims VALUES(?,?,?,?,?)', (item['item_key'], 'fixture-stage', item['completed_at'], item['evidence_json'], 'fixture'))
+        for destination in ('owner', 'discussion'):
+            db.execute('''INSERT INTO sig015_stage_outbox(outbox_key,signal_id,batch_id,destination,part,text,state,verified_at)
+                VALUES(?,2,'fixture-stage',?,1,'fixture','sent',?)''', (destination, destination, self.f.clock))
+        db.commit()
+        self.assertTrue(reuse.apply(self.w, self.item(), self.source()))
+        db.execute("UPDATE sig015_test_items SET state='pending',evidence_json=NULL,completed_at=NULL WHERE signal_id=3")
+        db.execute('DELETE FROM sig015_live_operations WHERE signal_id=3')
+        db.execute('''INSERT INTO sig015_test_items(item_key,signal_id,marketplace,store,sku,positions_json,state,projected)
+            VALUES('other-human',2,'oz','laser','9999','[]','pending',0)''')
+        db.commit()
+        self.assertFalse(reuse.apply(self.w, self.item(), self.source()))
+
     def test_afternoon_reuses_two_actual_anchor_results_without_mcp_or_google(self):
         reuse.initialize(self.w)
         self.assertTrue(reuse.apply(self.w,self.item(),self.source()))

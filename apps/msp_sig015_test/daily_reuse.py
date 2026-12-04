@@ -125,11 +125,16 @@ def apply(w,item,source):
         at=base.stamp(r['received_at'])
         if not base.stamp(previous['received_at'])<=at<base.stamp(source['received_at']):continue
         if r['state']!='done':return False
-        deliveries=w.db.execute('SELECT destination,part,state,verified_at FROM sig015_test_outbox WHERE signal_id=?',(r['signal_id'],)).fetchall()
-        if not deliveries or any(d['state']!='sent' or not d['verified_at'] for d in deliveries):return False
-        owner=sorted(d['part'] for d in deliveries if d['destination']=='owner')
-        discussion=sorted(d['part'] for d in deliveries if d['destination']=='discussion')
-        if not owner or owner!=discussion or owner!=list(range(1,len(owner)+1)):return False
+        try:from .partial_batches import exists as staged, complete as stage_complete
+        except ImportError:from partial_batches import exists as staged, complete as stage_complete
+        if staged(w.db,r['signal_id']):
+            if not stage_complete(w.db,r['signal_id']):return False
+        else:
+            deliveries=w.db.execute('SELECT destination,part,state,verified_at FROM sig015_test_outbox WHERE signal_id=?',(r['signal_id'],)).fetchall()
+            if not deliveries or any(d['state']!='sent' or not d['verified_at'] for d in deliveries):return False
+            owner=sorted(d['part'] for d in deliveries if d['destination']=='owner')
+            discussion=sorted(d['part'] for d in deliveries if d['destination']=='discussion')
+            if not owner or owner!=discussion or owner!=list(range(1,len(owner)+1)):return False
         observed=json.loads(r['evidence_json'] or '{}')
         if day(r['received_at'])==today and not observed.get('daily_reuse') and signature(observed)!=a['signature']:return False
     e=json.loads(a['evidence_json']);rendered=w.detail(dict(item),e)
