@@ -1,0 +1,31 @@
+--- a/report_compare.py
++++ b/report_compare.py
+@@ -183,7 +183,7 @@
+         total['cell'] = cell
+         totals.append(total)
+     statuses = [r['status'] for r in totals]
+-    return {'schema': 1, 'report_date': report_day, 'rows': rows, 'totals': totals,
++    report={'schema': 1, 'report_date': report_day, 'rows': rows, 'totals': totals,
+             'status': 'WARNING' if 'WARNING' in statuses else 'UNKNOWN' if 'UNKNOWN' in statuses else 'OK',
+             'blocks_delivery': False, 'informational_only': True,
+             'period_from': day.replace(day=1).isoformat(), 'period_to': report_day,
+@@ -191,6 +191,10 @@
+             'api_collected_at': api_snapshot.get('collected_at'),
+             'selected_month': month.isoformat() if month else None,
+             'reasons': list(dict.fromkeys(reasons))}
++    if now.astimezone(MSK).date()>=date(2026,12,4):
++        complete=all(r['status'] in ('OK','WARNING') for r in totals)
++        report.update(verification_complete=complete,blocks_delivery=not complete)
++    return report
+ 
+ 
+ PROMPT = 'Отправить в основной чат?'
+@@ -242,7 +246,7 @@
+             if Decimal('0')<Decimal(row['percent'])<Decimal('0.01'):percent='<0,01'
+             verdict='в пределах 1%' if status=='OK' else 'больше 1%'
+             lines.append(f'Разница: {percent}% — {verdict}.')
+-    lines.extend(['','Сверка не задерживает отправку.',PROMPT])
++    lines.extend(['','Сверка не завершена. Отправка отчёта отложена.' if report.get('blocks_delivery') else 'Сверка выполнена. Расхождения показаны выше.',PROMPT])
+     text = '\n'.join(lines)
+     if len(text.encode('utf-16-le')) // 2 > 1024:
+         raise ValueError('Comparison caption exceeds Telegram limit')

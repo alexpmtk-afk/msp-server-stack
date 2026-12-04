@@ -1,0 +1,48 @@
+--- a/runner.py
++++ b/runner.py
+@@ -176,7 +176,7 @@
+   return {'status':gate['status'] if gate['status']!='notice_sending' else 'cost_notice_uncertain','date':expected}
+  timestamp=instant.timestamp()
+  if gate.get('next_attempt',0)>timestamp:
+-  return {'status':'waiting_costs','date':expected,'checks':gate.get('checks',0),'next_attempt':gate['next_attempt']}
++  return {'status':'waiting_comparison' if gate.get('status')=='waiting_comparison' else 'waiting_costs','date':expected,'checks':gate.get('checks',0),'next_attempt':gate['next_attempt']}
+ 
+  def send_notice():
+   gate.update(status='notice_sending',next_attempt=0)
+@@ -299,6 +299,7 @@
+   if im.size!=(667,533):raise SafeFailure('Approved PNG dimensions mismatch')
+   im.verify()
+  private_caption=None
++ comparison={}
+  comparison_status='NOT_YET_ENABLED'
+  if local.date()>=datetime(2026,11,14).date():
+   try:
+@@ -306,11 +307,25 @@
+    private_caption,comparison=private_comparison.prepare(root,payload,instant)
+    comparison_status=comparison.get('report',{}).get('status','UNKNOWN')
+   except Exception:
+-   # Supplementary financial checks are explicitly informational. Never turn
+-   # their outage into a new delivery gate or expose credential-bearing errors.
++   # Never expose credential-bearing errors. From 04.12 an outage blocks below.
+    private_caption=('Сверка '+expected+'\n⚠ Не удалось выполнить сверку API и Google.'
+-                    '\nОтчёт отправляется без задержки.\nОтправить в основной чат?')
++                    '\nОтправка отчёта отложена до завершения сверки.\nОтправить в основной чат?')
+    comparison_status='UNKNOWN'
++   comparison={'fallback_code':'COMPARISON_WORKER_UNAVAILABLE'}
++ # Owner 04.12: UNKNOWN cabinet sums are a blocking prerequisite, not a warning.
++ # WARNING with all six source components verified still permits delivery.
++ if local.date().isoformat()>='2026-12-04':
++  import comparison_gate
++  proof=comparison_gate.assess(comparison,expected)
++  proof.update(snapshot_id=row['id'],checked_at=instant.isoformat(),
++      source_error=comparison.get('source_error'),fallback_code=comparison.get('fallback_code'),
++      source_diagnostics=comparison.get('api_snapshot',{}).get('archive_recovery_observation',{}))
++  atomic_json(root/'preflight'/'comparison-ready'/(expected+'.json'),proof)
++  if not proof['ready']:
++   gate.update(status='waiting_comparison',reason='API_COMPARISON_INCOMPLETE',next_attempt=timestamp+600,
++       comparison_reasons=proof['reasons'],comparison_snapshot_id=row['id'])
++   atomic_json(gate_path,gate)
++   return {'status':'waiting_comparison','date':expected,'reasons':proof['reasons'],'financial_photo_sent':False}
+  # An operator may switch the month while rendering/comparison is running.
+  if local.date().isoformat()>='2026-12-02':
+   try:month=check_report_month(root,instant,payload=payload)

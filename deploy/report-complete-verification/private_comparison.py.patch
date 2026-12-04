@@ -1,0 +1,11 @@
+--- a/private_comparison.py
++++ b/private_comparison.py
+@@ -78,7 +78,7 @@
+         if proc.returncode:raise ValueError('worker rejected comparison')
+         result=json.loads(proc.stdout)
+         report=result['report'];caption=result['caption']
+-        if (report.get('report_date')!=payload['date'] or report.get('blocks_delivery') is not False or report.get('informational_only') is not True or not isinstance(caption,str) or not caption.startswith('Сверка ') or not caption.endswith(report_compare.PROMPT) or len(caption.encode('utf-16-le'))//2>1024):raise ValueError('worker result invalid')
++        if (report.get('report_date')!=payload['date'] or not isinstance(report.get('blocks_delivery'),bool) or report.get('informational_only') is not True or not isinstance(caption,str) or not caption.startswith('Сверка ') or not caption.endswith(report_compare.PROMPT) or len(caption.encode('utf-16-le'))//2>1024):raise ValueError('worker result invalid')
+     except subprocess.TimeoutExpired:result=fallback(payload,instant,'COMPARISON_TIME_BUDGET_EXCEEDED')
+     except Exception:result=fallback(payload,instant,'COMPARISON_WORKER_UNAVAILABLE')
+     result.update(source_error=source_error,api_snapshot=snapshot,prepared_at=instant.isoformat(),threshold_percent='1',private_only=True)
