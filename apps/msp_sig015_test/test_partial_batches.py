@@ -272,6 +272,13 @@ class PartialBatchTests(unittest.TestCase):
         self.assertEqual(len(self.f.f.sent), 5)
         self.assertNotIn('9000', self.f.f.sent[-1]['text'])
 
+    def test_installer_pins_deployed_base_not_previous_release_commit(self):
+        import runpy
+        from pathlib import Path
+        path = Path(__file__).resolve().parents[2] / 'scripts/deploy/install_sig015_partial_batches.py'
+        module = runpy.run_path(str(path))
+        self.assertEqual(module.get('BASELINE'), '11cc86acbfeefc36c466810483ea02b98ddde6e6')
+
     def test_concurrent_planners_reserve_only_one_batch(self):
         import concurrent.futures
         import sqlite3

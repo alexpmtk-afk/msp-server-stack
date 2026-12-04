@@ -19,6 +19,8 @@ import sqlite3
 import subprocess
 import sys
 
+# Fixed installed release baseline, not HEAD^ (which changes on review commits).
+BASELINE = '11cc86acbfeefc36c466810483ea02b98ddde6e6'
 FILES = ('worker.py', 'live.py', 'human_exception.py', 'daily_reuse.py',
          'runtime.py', 'connection_retry.py', 'partial_batches.py')
 
@@ -75,7 +77,7 @@ def install(root, runtime, evidence, commit):
             path = runtime/name
             if path.is_symlink():
                 raise ValueError('Runtime symlink refused')
-            baseline = subprocess.run(['git', '-C', str(root), 'show', commit+'^:apps/msp_sig015_test/'+name], capture_output=True)
+            baseline = subprocess.run(['git', '-C', str(root), 'show', BASELINE+':apps/msp_sig015_test/'+name], capture_output=True)
             if baseline.returncode == 0:
                 if not path.is_file() or path.read_bytes() != baseline.stdout:
                     raise ValueError('Installed base differs: '+name)
