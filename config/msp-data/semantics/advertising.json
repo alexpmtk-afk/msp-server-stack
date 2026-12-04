@@ -88,6 +88,11 @@
   "no_history_replay": true,
   "daily_mini_report": {
     "policy": "MSP_ADVERTISING_DAILY_MINI_REPORT_V1_20261202",
+    "product_names_policy": "MSP_ADVERTISING_REPORT_PRODUCT_NAMES_V1_20261204",
+    "product_name_required_in_every_displayed_campaign_block": true,
+    "product_name_identity": "product_listing: exact wb/cabinet/representative SKU; unique row; readonly",
+    "unknown_name_is_explicit_not_guessed": true,
+    "multi_product_label": "representative; N imported SKUs; not live composition",
     "owner_authorized": true,
     "after_existing_daily_analysis": "09:45 Europe/Moscow",
     "destination_chat_id": "-1002485321031",
