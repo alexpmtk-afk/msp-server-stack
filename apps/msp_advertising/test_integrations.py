@@ -30,6 +30,25 @@ def grid():
 
 
 class Integration(unittest.TestCase):
+    def test_pause_snapshot_retains_month_sku_manual_controls_for_owned_resume(self):
+        from test_daily_google import grid as period_grid
+        io = load_io()
+        assert io is not None
+        data = period_grid()
+        rows = data['sheets'][0]['data'][0]['rowData']
+        rows[0]['values'][7:10] = [cell('sku (импорт)'),cell('комментарии '),cell('комментарии')]
+        rows[1]['values'][7:10] = [cell(456),cell('исходный комментарий'),cell(None)]
+        result = io.extract_row(data,21,{'LM':2})
+        self.assertEqual(result.get('analysis_month'),'2026-11')
+        self.assertTrue(result.get('analysis_period_verified'),'pause comparison period must include verified import controls')
+        self.assertEqual(result.get('sku'),456)
+        self.assertEqual(result.get('import_status'),'активна')
+        self.assertEqual(result.get('resume_controls'),{'комментарии ':'исходный комментарий','комментарии':None})
+        data['sheets'][1]['data'][0]['rowData'][0]['values'][3]=cell('дек-26 Затраты, ₽.')
+        self.assertFalse(io.extract_row(data,21,{'LM':2}).get('analysis_period_verified'))
+        rows[0]['values'][18] = cell(error={'type':'N_A'})
+        self.assertIsNone(io.extract_row(data,21,{'LM':2}).get('analysis_month'))
+
     def test_full_named_grid_preserves_formula_text_error_and_unique_identity(self):
         io = load_io()
         self.assertIsNotNone(io, 'Google/archive integrations are not implemented')

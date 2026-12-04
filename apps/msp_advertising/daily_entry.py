@@ -77,7 +77,7 @@ def execute(mode,day,root,clock=None,parts=None):
             row=c.execute('SELECT result_json FROM advertising_daily_runs WHERE day=?',(day,)).fetchone()
         if not row or not row[0]:return {'status':'WAITING_ANALYSIS'}
         return send_report(parts,root,json.loads(row[0]),clock)
-    worker=daily.DailyWorker(io.e.Store(io.REGISTRY),google,io.pause_campaign,config,clock=clock)
+    worker=daily.DailyWorker(io.e.Store(io.REGISTRY),google,io.pause_campaign,config,clock=clock,resume=parts.get('resume_runner'))
     result=worker.run()
     for _ in range(2):
         if result.get('status')!='busy':break
@@ -100,8 +100,8 @@ def send_report(parts,root,result,clock):
 
 def verify_manifest(root,base):
     manifest=json.loads((root/'manifest.json').read_text())
-    expected={'daily.py','daily_google.py','daily_entry.py','engine.py','settings.json','snapshots.py','daily_report.py'}
-    if set(manifest['files'])!=expected or set(manifest['base_dependencies'])!={'engine.py','integrations.py','mcp.py'}:
+    expected={'daily.py','daily_google.py','daily_entry.py','engine.py','settings.json','snapshots.py','daily_report.py','resume.py'}
+    if set(manifest['files'])!=expected or set(manifest['base_dependencies'])!={'engine.py','integrations.py','mcp.py','campaign_tools.py'}:
         raise ValueError('Incomplete daily dependency manifest')
     for folder,files in ((root,manifest['files']),(base,manifest['base_dependencies'])):
         for name,digest in files.items():
@@ -130,11 +130,14 @@ def components(root):
     verify_manifest(root,base)
     config=json.loads((base/'settings.json').read_text())
     local=json.loads((root/'settings.json').read_text())
-    if local.get('model_calls_enabled') is not False or local.get('resume_enabled') is not False:
-        raise ValueError('Daily model calls/resume must remain disabled')
+    if local.get('model_calls_enabled') is not False:
+        raise ValueError('Daily model calls must remain disabled')
+    if local.get('resume_enabled') is True and (local.get('resume_policy')!='MSP_ADVERTISING_OWNED_RESUME_V1_20261202' or not local.get('resume_authorized_at')):
+        raise ValueError('Owned-pause recovery authorization required')
     config['enabled']=config.get('enabled') is True and local.get('enabled') is True
     config['first_day']=local['first_day']
     for name in ('daily_report_enabled','daily_report_first_day','daily_report_transport_sha256'):config[name]=local[name]
+    for name in ('resume_enabled','resume_policy','resume_authorized_at'):config[name]=local.get(name)
     io=module('msp_advertising_daily_io',base/'integrations.py')
     daily=module('msp_advertising_daily_core',root/'daily.py')
     google_module=module('msp_advertising_daily_google',root/'daily_google.py')
@@ -142,7 +145,15 @@ def components(root):
     snapshots=module('msp_advertising_snapshots',root/'snapshots.py')
     bind_archive(root,google,snapshots)
     reporter=module('msp_advertising_daily_report',root/'daily_report.py')
-    return {'config':config,'io':io,'daily':daily,'google':google,'snapshots':snapshots,'reporter':reporter}
+    parts={'config':config,'io':io,'daily':daily,'google':google,'snapshots':snapshots,'reporter':reporter}
+    if config.get('resume_enabled') is True:
+        recovery=module('msp_advertising_owned_resume',root/'resume.py')
+        adapter=module('msp_advertising_campaign_tools',base/'campaign_tools.py')
+        runner=recovery.ResumeRunner(io.e.Store(io.REGISTRY),google,adapter.resume_campaign,config,
+                                    budget_root=Path('/home/hermes/.local/share/msp/morning-checks/advertising-probes'),
+                                    quality_check=lambda snapshot,day,stamp:reporter.quality([dict(snapshot,status='активна')],day,stamp=stamp))
+        parts['resume_runner']=runner.run
+    return parts
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)

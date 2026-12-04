@@ -108,18 +108,19 @@ def dumps(value):
 
 
 class DailyWorker:
-    """No scheduler, migration, Telegram admission, delivery, or resume path.
+    """No scheduler, migration, Telegram admission or delivery.
 
     Google must implement prepare_period(month,store,run_key), inventory(),
     snapshot(cid), apply(cid,expected). Its snapshot/apply must revalidate the
     selected period and settled imports before returning or writing.
     """
-    def __init__(self, store, google, pause, config, clock=None, transport=None):
+    def __init__(self, store, google, pause, config, clock=None, transport=None, resume=None):
         self.store, self.google, self.pause = store, google, pause
         self.config = dict(config)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         # Accepted for the common entry-point signature; intentionally unused.
         self.transport = transport
+        self.resume = resume
 
     def run(self):
         stamp = self.clock()
@@ -141,6 +142,8 @@ class DailyWorker:
             with self.store.connect() as c:
                 c.execute('INSERT INTO advertising_daily_runs(day,target_year,target_month,state,started_at) VALUES(?,?,?,?,?)', (day, *month, 'claimed', self.stamp))
             try:
+                if self.config.get('resume_enabled') is True and not callable(self.resume):
+                    raise ValueError('Owned-pause recovery stage required when enabled')
                 self.google.prepare_period(month, self.store, self.run_key)
                 inventory = self.google.inventory()
                 if not isinstance(inventory, list) or not all(isinstance(s, dict) for s in inventory):
@@ -166,7 +169,10 @@ class DailyWorker:
                     if status != 'observed':
                         counts[status] = count
                 counts['observed'] = len(observations)
-                result = dict(base, status='completed', counts=counts)
+                result: dict = dict(base, status='completed', counts=counts)
+                if self.config.get('resume_enabled') is True:
+                    assert callable(self.resume)
+                    result['resume'] = self.resume(day,month)
             except Exception as exc:
                 result = dict(base, status='blocked', reason=str(exc), error=e.error_info(exc))
             with self.store.connect() as c:
@@ -177,7 +183,9 @@ class DailyWorker:
         classification = classify(snapshot)
         if classification['assessment'] == 'acceptable' and snapshot['status'] not in e.ACTIVE:
             classification = dict(classification, assessment='recovered_candidate',
-                                  reason='acceptable while paused; observation only, never automatic resume')
+                                  reason=('acceptable while paused; owned-pause list evaluated after complete inventory'
+                                          if self.config.get('resume_enabled') is True else
+                                          'acceptable while paused; observation only, never automatic resume'))
         cid = snapshot.get('campaign_id')
         valid_cid = cid if type(cid) is int and 1 <= cid <= 9223372036854775807 else None
         identity = dumps([snapshot.get('expected_blockid'), snapshot.get('cabinet'), cid])

@@ -176,3 +176,22 @@ class PeriodGoogle:
         row,column=current['row']-1,current['status_column']
         body={'requests':[{'updateCells':{'range':{'sheetId':self.io.SHEET_ID,'startRowIndex':row,'endRowIndex':row+1,'startColumnIndex':column,'endColumnIndex':column+1},'rows':[{'values':[{'userEnteredValue':{'stringValue':self.io.e.PAUSED}}]}],'fields':'userEnteredValue'}}]}
         return self.base.request('https://sheets.googleapis.com/v4/spreadsheets/'+self.io.BOOK+':batchUpdate',headers,body)
+
+    def apply_resume(self,campaign_id,expected,target):
+        if target not in self.io.e.ACTIVE:
+            raise PeriodError('Original active mode required for resume status')
+        headers=self.base.write_headers()
+        permission=self.base.request('https://www.googleapis.com/drive/v3/files/'+self.io.BOOK+'?fields=id,capabilities(canEdit)',self.base.readonly_headers())
+        if permission.get('id')!=self.io.BOOK or permission.get('capabilities',{}).get('canEdit') is not True:
+            raise PeriodError('Google editor permission not confirmed')
+        current=self.snapshot(campaign_id)
+        for key in ('campaign_id','cabinet','expected_blockid','sku','analysis_month','resume_controls'):
+            if current.get(key)!=expected.get(key):
+                raise PeriodError('Campaign identity/manual controls changed before resume status write')
+        if current['status']==target:
+            return {'already_equal':True,'readback':current}
+        if current['status']!=self.io.e.PAUSED:
+            raise PeriodError('Manual campaign status changed; no overwrite')
+        row,column=current['row']-1,current['status_column']
+        body={'requests':[{'updateCells':{'range':{'sheetId':self.io.SHEET_ID,'startRowIndex':row,'endRowIndex':row+1,'startColumnIndex':column,'endColumnIndex':column+1},'rows':[{'values':[{'userEnteredValue':{'stringValue':target}}]}],'fields':'userEnteredValue'}}]}
+        return self.base.request('https://sheets.googleapis.com/v4/spreadsheets/'+self.io.BOOK+':batchUpdate',headers,body)
