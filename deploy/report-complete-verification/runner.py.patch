@@ -17,7 +17,7 @@
   comparison_status='NOT_YET_ENABLED'
   if local.date()>=datetime(2026,11,14).date():
    try:
-@@ -306,11 +307,25 @@
+@@ -306,11 +307,35 @@
     private_caption,comparison=private_comparison.prepare(root,payload,instant)
     comparison_status=comparison.get('report',{}).get('status','UNKNOWN')
    except Exception:
@@ -42,6 +42,16 @@
 +   gate.update(status='waiting_comparison',reason='API_COMPARISON_INCOMPLETE',next_attempt=timestamp+600,
 +       comparison_reasons=proof['reasons'],comparison_snapshot_id=row['id'])
 +   atomic_json(gate_path,gate)
++   notice=state_dir/(expected+'_comparison_wait.json')
++   if not notice.exists():
++    text=('⚠️ Отчёт за '+datetime.fromisoformat(expected).strftime('%d.%m.%Y')+
++          ' задержан: обязательная сверка сумм кабинетов не завершена.\nФинансовая картинка не отправлена. Повторная проверка через 10 минут.')
++    atomic_json(notice,{'status':'sending','report_date':expected,'started_at':now()})
++    try:
++     message=telegram_send_text(text)
++     if message.get('chat',{}).get('id')!=CHAT or message.get('message_thread_id')!=THREAD or message.get('text')!=text or not isinstance(message.get('message_id'),int) or message.get('reply_markup'):raise RuntimeError('Comparison wait notice not verified')
++     atomic_json(notice,{'status':'sent','message':message})
++    except Exception as exc:atomic_json(notice,{'status':'uncertain','error_class':type(exc).__name__})
 +   return {'status':'waiting_comparison','date':expected,'reasons':proof['reasons'],'financial_photo_sent':False}
   # An operator may switch the month while rendering/comparison is running.
   if local.date().isoformat()>='2026-12-02':

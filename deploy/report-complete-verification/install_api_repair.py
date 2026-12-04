@@ -49,7 +49,9 @@ def recompute(original,capture,factory):
     return report
 
 def load(name,path):
-    spec=importlib.util.spec_from_file_location(name,path);module=importlib.util.module_from_spec(spec);sys.modules[name]=module;spec.loader.exec_module(module);return module
+    spec=importlib.util.spec_from_file_location(name,path)
+    if spec is None or spec.loader is None:raise RuntimeError('MODULE_SPEC_INVALID')
+    module=importlib.util.module_from_spec(spec);sys.modules[name]=module;spec.loader.exec_module(module);return module
 
 def main():
     if os.geteuid()!=0:raise RuntimeError('ROOT_REQUIRED')
