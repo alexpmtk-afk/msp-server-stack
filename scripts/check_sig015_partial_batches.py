@@ -20,6 +20,7 @@ def verify(root, runtime=None):
                  'SIG015_DAILY_RESULT_REUSE', 'SIGNAL_REGISTRY', 'SIG015_RELEASE_READINESS'):
         assert RULE in (root / 'docs/signals' / (name+'.md')).read_text(), name
     assert RULE in (skill / 'SKILL.md').read_text()
+    assert RULE in (skill/'references/sig015-release-readiness.md').read_text()
     for source, reference in (
         ('HUMAN_WAIT_PARTIAL_BATCHES.md', 'human-wait-partial-batches.md'),
         ('SIG015_ZERO_STOCK_CARDS.md', 'sig015-zero-stock-cards.md'),
