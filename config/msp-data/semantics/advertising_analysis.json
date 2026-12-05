@@ -12,7 +12,7 @@
     "multiday_new_numeric_delta_threshold": null,
     "conservative_multiday_attention": "cross the highest existing SIG DRR level, without a new command threshold; suppress old upward narrative when yesterday is higher",
     "conservative_recovery_attention": "adjacent decline through the existing high DRR level; information, not profit or resume authorization",
-    "deep_request": "save exact cabinet/campaign and seven completed days; PROTECTED_TRANSPORT_NOT_CONNECTED until separate protected integration",
+    "deep_request": "exact cabinet/campaign and seven completed days; daily_report.enrich_diagnostics uses the pinned protected client only after matching root-owned runtime READY; otherwise WAITING_ROOT_READER or UNAVAILABLE, never invented zeros",
     "diagnostic_request_is_a_queue_or_authorization": false,
     "existing_pause_predicates_unchanged": true,
     "required_display": ["product name", "cabinet", "campaign ID", "SKU", "comparison dates", "spend", "known ordered product units and amount", "primary monetary DRR basis", "meaningful complaint and its own SKU", "material uncertainty"]
@@ -42,6 +42,25 @@
     "costs": {"method": "GET", "path": "/adv/v1/upd"}
   },
   "live": {
+    "protected_reader": {
+      "policy": "MSP_ADVERTISING_PROTECTED_READER_V1_20261205",
+      "reference": "docs/signals/ADVERTISING_PROTECTED_READER.md",
+      "socket": "/run/msp-wb-advertising-reader.sock",
+      "caller_uid": 1001,
+      "server_uid": 0,
+      "protocol": 1,
+      "operations": ["campaign", "statistics", "clusters", "costs"],
+      "other_read_plans_exposed": false,
+      "per_case_sender_entries_max": 8,
+      "shared_moscow_day_sender_entries_max": 60,
+      "cabinet_interval_seconds_min": 21,
+      "case_deadline_seconds": 180,
+      "current_response_age_seconds_max": 1800,
+      "activation": "requested local integration + pinned root-owned PROTECTED_READER_READY receipt; prepared package is not installation",
+      "prior_accepted_reads": "carry cache, original timestamp and budget, no HTTP replay",
+      "installation_probe": "one separately journaled fresh metadata-only read, no mutations",
+      "new_timer": false
+    },
     "host": "https://advert-api.wildberries.ru",
     "required_dependencies": ["authorized protected existing-token provider", "durable shared vendor quota admission before network", "atomic private evidence and readback"],
     "period": "completed Moscow dates, at most31days",
