@@ -133,6 +133,7 @@ def build(root,google,snapshots,stamp,core):
     try:items,history,meta=context(root,google,snapshots,stamp)
     except Exception as exc:return {'day':day,'unavailable':True,'source_error_type':type(exc).__name__,'resume':core.get('resume',{})}
     report=analyse(items,history,day=day,month=meta['month']);report.update(source_context=meta,source_items=items)
+    enrich_diagnostics(report)
     if core.get('resume'):report['resume']=core['resume']
     try:q=quality(items,day,stamp=stamp)
     except Exception as exc:q={'fresh':False,'issues':['quality unavailable: '+type(exc).__name__],'campaigns':{}}
@@ -146,6 +147,26 @@ def build(root,google,snapshots,stamp,core):
         info['comparison_window']={'from':start,'to':day,'complaints_in_window':[r['source_row'] for r in records if r.get('received_date') and start<=r['received_date']<=day]}
         if records:row['quality_note']=quality_note(records)
     return report
+
+def enrich_diagnostics(report):
+    root=Path('/home/hermes/.local/share/msp/advertising/diagnostics')
+    if not (root/'integration.json').exists():return report
+    try:
+        config=json.loads((root/'integration.json').read_text())
+        if config.get('enabled') is not True:return report
+        manifest=json.loads((root/'manifest.json').read_text());path=root/'protected_client.py'
+        if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest()!=manifest['files']['protected_client.py']:raise ValueError('Protected client drift')
+        spec=importlib.util.spec_from_file_location('advertising_protected_read_client',path)
+        if spec is None or spec.loader is None:raise ImportError('Protected client unavailable')
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return module.enrich(report,module.configured(root))
+    except Exception as error:
+        report['diagnostic_reader']={'status':'UNAVAILABLE','error_type':type(error).__name__}
+        for row in report.get('selected',[]):
+            if row.get('diagnostic_request'):
+                row['diagnostic_request']['state']='UNAVAILABLE'
+                row['deep_note']='Диагностика WB не подтверждена: конфигурация защищённого читателя недоступна.'
+        return report
 
 def default_transport(expected_sha256):
     path=Path('/home/hermes/.local/share/msp/sig032-approval/flow.py')
@@ -341,6 +362,7 @@ def render(report):
             metrics+=f"\nРекламный импорт: расход {row['ad_spend']:.2f} ₽; заказано {int(row['ad_orders'])} шт. на {row['ad_orders_sum']:.2f} ₽."
         icon='🟢 ' if row['reason']=='drr_down' else '🟠 '
         lines.extend(['',icon+str(CABINETS.get(row['cabinet'],row['cabinet']))+' · РК '+str(row['campaign_id'])+' · '+label,metrics,row['detail']])
+        if row.get('deep_note'):lines.append(row['deep_note'])
         if row.get('quality_note'):lines.append(row['quality_note'])
     if report['other_attention']:lines.append('\nЕщё '+str(report['other_attention'])+' РК требуют внимания; показано приоритетных: '+str(len(report['selected']))+'.')
     if not report['selected']:
@@ -361,7 +383,8 @@ def render(report):
     if report['history_days']<14:lines.append('Сопоставимая история за 14 дней ещё не накоплена.')
     if report.get('quality_summary'):lines.append(report['quality_summary'])
     lines.extend(recovery_lines(report.get('resume',{}),report.get('source_items',[])))
-    lines.append('Месячные накопительные показатели '+report['month'][5:]+'.'+report['month'][:4]+'; статусы по таблице. Граница обновления импорта и прямые данные WB не подтверждены.')
+    source_note='Граница обновления импорта не подтверждена; прямые данные WB указаны отдельно по РК.' if any(row.get('deep_note') for row in report['selected']) else 'Граница обновления импорта и прямые данные WB не подтверждены.'
+    lines.append('Месячные накопительные показатели '+report['month'][5:]+'.'+report['month'][:4]+'; статусы по таблице. '+source_note)
     text='\n'.join(lines)
     if len(text)>3900:
         if report['selected']:
