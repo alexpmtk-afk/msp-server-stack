@@ -14,11 +14,86 @@ def load():
     spec=importlib.util.spec_from_file_location('tested_ad_diagnostics',path)
     assert spec and spec.loader
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    setattr(module,'datetime',SimpleNamespace(now=lambda zone:datetime(2026,12,5,12,tzinfo=zone)))
+    setattr(module,'datetime',SimpleNamespace(now=lambda zone:datetime(2026,12,5,12,tzinfo=zone),fromisoformat=datetime.fromisoformat))
     return module
 
 
 class ReadPlan(unittest.TestCase):
+    def test_machine_contract_matches_routes_basis_and_unchanged_control_rules(self):
+        import json
+        module=load();assert module is not None
+        repo=ROOT.parents[1]
+        contract=json.loads((repo/'config/msp-data/semantics/advertising_analysis.json').read_text())
+        self.assertEqual(contract['reads'],{name:{'method':method,'path':path} for name,(method,path) in module.READS.items()})
+        self.assertEqual(contract['daily_report']['daily_growth_strictly_greater_pp'],5)
+        self.assertIsNone(contract['daily_report']['multiday_new_numeric_delta_threshold'])
+        self.assertFalse(contract['new_advertising_mutations_authorized'])
+        original=json.loads((repo/'config/msp-data/semantics/advertising.json').read_text())
+        self.assertEqual((original['rules']['SIG-021']['drr_gt'],original['rules']['SIG-021']['spend_gt']),(.1,3000))
+        self.assertEqual((original['rules']['SIG-022']['drr_gt'],original['rules']['SIG-022']['spend_gt']),(.25,1000))
+        self.assertTrue((repo/contract['reference']).is_file())
+
+    def test_import_summary_cli_assesses_supplied_file_without_live_verification(self):
+        import contextlib,io,json,tempfile
+        module=load();assert module is not None
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'synthetic.json'
+            path.write_text(json.dumps({'observed_at':'2026-12-05T12:00:00+03:00','rows':[dict(cabinet='wb_laser_master',campaign_id=21,sku=123,spend=100,views=1000,clicks=10,carts=1,ordered_units=1,ordered_amount=500)]}))
+            out=io.StringIO()
+            with contextlib.redirect_stdout(out),contextlib.redirect_stderr(io.StringIO()):
+                try:code=module.main(['import-summary','--cabinet','wb_laser_master','--campaign-id','21','--from','2026-12-01','--to','2026-12-04','--input',str(path)])
+                except SystemExit as error:code=error.code
+            self.assertEqual(code,0);self.assertFalse(json.loads(out.getvalue())['source_verified_live'])
+
+    def test_catalog_cli_has_no_required_identity_or_network_and_matches_documented_routes(self):
+        import contextlib,io,json
+        module=load();assert module is not None
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out),contextlib.redirect_stderr(io.StringIO()):
+            try:code=module.main(['catalog'])
+            except SystemExit as error:code=error.code
+        self.assertEqual(code,0)
+        result=json.loads(out.getvalue());self.assertEqual(set(result['reads']),set(module.READS))
+        self.assertFalse(result['built_in_live_authorization']);self.assertEqual(result['provider_calls'],0)
+
+    def test_collection_can_keep_cabinet_cost_response_private_and_export_only_target(self):
+        import inspect
+        module=load();assert module is not None
+        self.assertIn('include_costs',inspect.signature(module.collect).parameters)
+        responses=iter([{'adverts':[{'advertId':21,'currency':'RUB','settings':{'paymentType':'cpc'},'nms':[{'nmId':123}]}],'next':''},
+                        {'rows':[flat()]},{'items':[{'advertId':21,'nmId':123,'dailyStats':[]}]},
+                        [{'advertId':21,'updSum':100},{'advertId':22,'updSum':200},{}]])
+        evidence=[]
+        result=module.collect('wb_laser_master',21,'2026-12-01','2026-12-04',transport=lambda plan:next(responses),evidence_writer=evidence.append,include_costs=True)
+        self.assertEqual(len(result['cost_history']['rows']),1)
+        self.assertEqual(result['cost_history']['unidentified_rows'],1)
+        self.assertEqual(evidence[-1]['visibility'],'cabinet-private')
+        self.assertFalse(result['cost_history']['reconciled_with_statistics'])
+
+    def test_import_invalid_counter_and_false_spend_are_unknown_not_measured_zero(self):
+        module=load();assert module is not None
+        row=dict(cabinet='wb_laser_master',campaign_id=21,sku=123,spend=False,views=100,clicks=0,carts=1,ordered_units=.5,ordered_amount=500)
+        result=module.assess_import('wb_laser_master',21,'2026-12',[row],observed_at='2026-12-05T12:00:00+03:00')
+        self.assertIsNone(result['totals']['spend']);self.assertIsNone(result['totals']['ordered_units'])
+        self.assertEqual(result['cart_skus_without_paid_clicks'],[])
+        for rows in ([dict(row,campaign_id=22)],[dict(row,cabinet='wb_dmitrieva')],[row,row]):
+            with self.assertRaises(ValueError):module.assess_import('wb_laser_master',21,'2026-12',rows,observed_at='2026-12-05T12:00:00+03:00')
+
+    def test_monthly_import_keeps_units_attribution_and_unknown_cutoff(self):
+        module=load();assert module is not None
+        self.assertTrue(hasattr(module,'assess_import'),'Shared monthly import assessment is missing')
+        rows=[dict(cabinet='wb_laser_master',campaign_id=21,sku=123,spend=100,views=1000,clicks=10,carts=1,ordered_units=1,ordered_amount=500),
+              dict(cabinet='wb_laser_master',campaign_id=21,sku=456,spend=0,views=0,clicks=0,carts=1,ordered_units=0,ordered_amount=0)]
+        totals=dict(spend=100,views=1000,clicks=10,carts=2,ordered_units=1,ordered_amount=500)
+        result=module.assess_import('wb_laser_master',21,'2026-12',rows,observed_at='2026-12-05T12:00:00+03:00',expected_totals=totals)
+        self.assertEqual(result['status'],'PARTIAL')
+        self.assertEqual(result['metrics']['raw_spend_order_ratio_percent'],'20.00')
+        self.assertEqual(result['metrics']['carts_per_100_clicks'],'20.00')
+        self.assertEqual(result['totals']['ordered_units'],1)
+        self.assertEqual(result['cart_skus_without_paid_clicks'],[456])
+        self.assertFalse(result['live_membership_verified']);self.assertFalse(result['source_verified_live'])
+        self.assertEqual(result['reconciliation'],'MATCH')
+
     def test_bad_identity_and_incomplete_day_are_rejected(self):
         module=load();assert module is not None
         for cabinet,cid,start,end,members in [('other',21,'2026-12-01','2026-12-04',[123]),

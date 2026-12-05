@@ -12,6 +12,58 @@ def item(cid=1,**kw)->dict:
  value=dict(campaign_id=cid,cabinet='LM',expected_blockid=2,status='активна',sku=123,spend=1400,orders_sum=6000,drr=.23);value.update(kw);return value
 
 class ReportTests(unittest.TestCase):
+ def test_explicit_unknown_basis_cannot_trigger_diagnostics(self):
+  m=load();assert m
+  history=[{'day':'2026-12-04','month':'2026-12','period_verified':True,'items':[item(spend=100,drr=.02,drr_basis=None)]}]
+  self.assertEqual(m.analyse([item(spend=200,drr=.30,drr_basis=None)],history,day='2026-12-05',month='2026-12')['selected'],[])
+
+ def test_a_fall_through_the_existing_high_level_is_useful_without_resume_authority(self):
+  m=load();assert m
+  history=[{'day':'2026-12-04','month':'2026-12','period_verified':True,'items':[item(spend=200,drr=.30)]}]
+  result=m.analyse([item(spend=200,drr=.20)],history,day='2026-12-05',month='2026-12')
+  self.assertEqual(len(result['selected']),1)
+  self.assertEqual(result['selected'][0]['reason'],'drr_down')
+  self.assertNotIn('diagnostic_request',result['selected'][0])
+  self.assertIn('не разрешение',m.render(result))
+
+ def test_selected_block_shows_ad_product_units_and_primary_monetary_basis(self):
+  m=load();assert m
+  report=m.analyse([item(spend=200,drr=.30,orders_sum=700,ad_spend=200,ad_orders=1,ad_orders_sum=1000)],
+    [{'day':'2026-12-04','month':'2026-12','period_verified':True,'items':[item(spend=100,drr=.10)]}],day='2026-12-05',month='2026-12')
+  text=m.render(report);self.assertIn('заказано 1 шт.',text);self.assertIn('1000.00',text)
+  self.assertIn('база ДРР 700.00',text);self.assertIn('0,7',text)
+
+ def test_quality_note_has_the_complaint_meaning_and_its_own_sku(self):
+  m=load();assert m
+  text=m.quality_note([{'received_date':'2026-11-20','category':'Комплектация','effective_status':'Зависло','complaint':'Вместо четырёх шайб положили три','mapped_sku':'456','effective_comment':'Проверить комплект'}])
+  self.assertIn('шайб',text);self.assertIn('SKU 456',text);self.assertIn('Проверить комплект',text)
+
+ def test_ambiguous_day_or_changed_drr_basis_is_not_comparable(self):
+  m=load();assert m
+  frame={'day':'2026-12-04','month':'2026-12','period_verified':True,'items':[item(spend=100,drr=.02)]}
+  for history in ([frame,dict(frame)],[dict(frame,items=[item(spend=100,drr=.02,drr_basis='raw-api')])]):
+   self.assertEqual(m.analyse([item(spend=200,drr=.30)],history,day='2026-12-05',month='2026-12')['selected'],[])
+
+ def test_daily_growth_is_strictly_over_five_pp_and_records_a_read_only_request(self):
+  m=load();assert m
+  history=[{'day':'2026-12-04','month':'2026-12','period_verified':True,'items':[item(spend=100,drr=.06)]}]
+  self.assertEqual(m.analyse([item(spend=200,drr=.11)],history,day='2026-12-05',month='2026-12')['selected'],[])
+  result=m.analyse([item(spend=200,drr=.111)],history,day='2026-12-05',month='2026-12')
+  self.assertEqual(len(result['selected']),1)
+  row=result['selected'][0];self.assertEqual(row['comparison_kind'],'adjacent_observations')
+  self.assertEqual(row['diagnostic_request']['state'],'PROTECTED_TRANSPORT_NOT_CONNECTED')
+  self.assertEqual(row['diagnostic_request']['start'],'2026-11-28')
+  self.assertEqual(row['diagnostic_request']['end'],'2026-12-04')
+  self.assertFalse(row['diagnostic_request']['mutations_allowed'])
+  changed=[dict(history[0],day='2026-12-03')]
+  self.assertEqual(m.analyse([item(spend=200,drr=.111)],changed,day='2026-12-05',month='2026-12')['selected'],[])
+
+ def test_insignificant_multiday_changes_do_not_fill_the_report(self):
+  m=load();assert m
+  history=[{'day':'2026-12-02','month':'2026-12','period_verified':True,'items':[item(1,drr=.076),item(2,drr=.082)]}]
+  result=m.analyse([item(1,spend=200,drr=.113),item(2,spend=200,drr=.086)],history,day='2026-12-05',month='2026-12')
+  self.assertEqual(result['selected'],[])
+
  def test_quality_freshness_requires_the_last_scheduled_0830_update(self):
   m=load();assert m
   import sqlite3
@@ -202,21 +254,23 @@ class ReportTests(unittest.TestCase):
   self.assertTrue(report['selected'],'Known ad cost and measured zero orders need attention')
   self.assertEqual(report['selected'][0]['reason'],'no_orders')
   text=m.render(report);self.assertIn('1500',text);self.assertNotIn('100.0%',text)
+  self.assertIn('заказано 0 шт.',text)
+  self.assertNotIn('рекламных заказов 0',text)
   row['ad_orders']=None
   self.assertEqual(m.analyse([row],[],day='2026-12-02',month='2026-12')['selected'],[])
 
  def test_drr_trend_uses_matching_month_cabinet_sku_and_real_dates(self):
   m=load();assert m
   history=[{'day':'2026-12-10','month':'2026-12','period_verified':True,'items':[item(spend=100,drr=.02)]}]
-  result=m.analyse([item(spend=200,drr=.03)],history,day='2026-12-24',month='2026-12')
-  self.assertTrue(result['selected'],'Increasing dated DRR must be highlighted')
+  result=m.analyse([item(spend=200,drr=.30)],history,day='2026-12-24',month='2026-12')
+  self.assertTrue(result['selected'],'A rise through the existing high-risk level needs attention; tiny increases do not')
   self.assertEqual(result['selected'][0]['reason'],'drr_up')
-  self.assertIn('10.12',m.render(result));self.assertIn('3.0%',m.render(result))
+  self.assertIn('10.12',m.render(result));self.assertIn('30.0%',m.render(result))
   for field,value in [('month','2026-11'),('period_verified',False)]:
    changed=[dict(history[0],**{field:value})]
-   self.assertEqual(m.analyse([item(spend=200,drr=.03)],changed,day='2026-12-24',month='2026-12')['selected'],[])
+   self.assertEqual(m.analyse([item(spend=200,drr=.30)],changed,day='2026-12-24',month='2026-12')['selected'],[])
   history[0]['items'][0]['sku']=999
-  self.assertEqual(m.analyse([item(spend=200,drr=.03)],history,day='2026-12-24',month='2026-12')['selected'],[])
+  self.assertEqual(m.analyse([item(spend=200,drr=.30)],history,day='2026-12-24',month='2026-12')['selected'],[])
 
  def test_report_selects_active_attention_only_and_caps_five(self):
   m=load();self.assertIsNotNone(m,'Daily advertising mini-report missing');assert m

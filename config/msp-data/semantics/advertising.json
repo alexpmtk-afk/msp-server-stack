@@ -1,5 +1,6 @@
 {
   "policy": "MSP_ADVERTISING_LIVE_V1_20261130",
+  "analysis_contract": "config/msp-data/semantics/advertising_analysis.json",
   "authorization": "owner-approved-live-new-signals",
   "marketplace": "wb",
   "source": {
