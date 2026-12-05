@@ -58,7 +58,12 @@ class HTTPSReadTransport:
             with self.opener.open(request,timeout=30) as response:
                 raw=response.read(8*1024*1024+1)
                 if len(raw)>8*1024*1024:raise ValueError('Response size limit')
-                return json.loads(raw.decode().replace(token,'[REDACTED]'))
+                def redacted(value):
+                    if isinstance(value,str):return value.replace(token,'[REDACTED]')
+                    if isinstance(value,list):return [redacted(item) for item in value]
+                    if isinstance(value,dict):return {redacted(key):redacted(item) for key,item in value.items()}
+                    return value
+                return redacted(json.loads(raw.decode()))
         except urllib.error.HTTPError as error:
             code=error.code;delays=[]
             for name in ('Retry-After','X-Ratelimit-Retry'):
@@ -116,6 +121,12 @@ def amount(value):
 def money(value):return format(value.quantize(Decimal('.01')),'f')
 
 
+def counter(value):
+    result=amount(value)
+    if result!=result.to_integral_value():raise ValueError('Whole-number counters required')
+    return result
+
+
 def daily_growth(before,after):
     unavailable={'needs_diagnosis':None,'reason':'No adjacent comparable numeric observations'}
     keys=('campaign_id','cabinet','sku','month')
@@ -151,8 +162,7 @@ def analyse_statistics(payload,campaign,members,start,end):
         identity=(campaign,nm,row['date'],placement,kind,currency)
         if identity in seen:raise ValueError('Duplicate statistics row')
         seen.add(identity);currencies.add(currency)
-        values={field:amount(row[field]) for field in fields}
-        if any(values[field]!=int(values[field]) for field in fields[2:]):raise ValueError('Whole-number counters required')
+        values={field:(amount(row[field]) if field in ('sum','sumPrice') else counter(row[field])) for field in fields}
         if kind=='direct':
             if nm not in members:raise ValueError('Direct SKU outside verified campaign')
             direct_members.add(nm)
@@ -190,10 +200,12 @@ def analyse_clusters(payload,campaign,members,start,end):
             if identity in seen:raise ValueError('Duplicate cluster row')
             seen.add(identity)
             group=groups.setdefault((item['nmId'],term),dict(spend=Decimal(0),clicks=Decimal(0),atbs=Decimal(0),orders=Decimal(0),views=Decimal(0)))
-            for field in ('spend','clicks','atbs','orders'):group[field]+=amount(row[field])
+            for field in ('spend','clicks','atbs','orders'):
+                group[field]+=(amount(row[field]) if field=='spend' else counter(row[field]))
             views=row.get('views')
-            if views is None:group['views']=None
-            elif group['views'] is not None:group['views']+=amount(views)
+            if views is not None:views=counter(views)
+            if views is None or group['views'] is None:group['views']=None
+            else:group['views']+=views
     findings=[]
     for (sku,term),value in groups.items():
         if value['spend']>0 and value['orders']==0:
@@ -215,6 +227,7 @@ def collect(cabinet,campaign,start,end,*,transport=None,evidence_writer=None):
     def read(plan):
         payload=transport(plan)
         if evidence_writer is not None:evidence_writer({'request':plan,'payload':payload,'validated':False,'observed_at':datetime.now(ZoneInfo('Europe/Moscow')).isoformat()})
+        if not isinstance(payload,dict):raise ValueError('JSON response object required')
         return payload
     metadata=read(first)
     adverts=metadata['adverts']

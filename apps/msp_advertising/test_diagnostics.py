@@ -78,6 +78,21 @@ class FlatStatistics(unittest.TestCase):
         self.assertFalse(result['is_profit'])
 
 
+class ClusterStatistics(unittest.TestCase):
+    def test_fractional_and_invalid_counters_are_not_silently_truncated(self):
+        module=load();assert module is not None
+        def payload(**changes):
+            row=dict(normQuery='Fixture',views=None,clicks=2,atbs=1,orders=0,spend=10)
+            row.update(changes)
+            return {'items':[{'advertId':21,'nmId':123,'dailyStats':[{'date':'2026-12-04','stat':row}]}]}
+        for field in ('views','clicks','atbs','orders'):
+            for value in (.5,True,-1):
+                with self.subTest(field=field,value=value),self.assertRaises(ValueError):
+                    module.analyse_clusters(payload(**{field:value}),21,[123],'2026-12-01','2026-12-04')
+        mixed=payload();mixed['items'][0]['dailyStats'].append({'date':'2026-12-03','stat':dict(normQuery='Fixture',views=-1,clicks=1,atbs=0,orders=0,spend=1)})
+        with self.assertRaises(ValueError):module.analyse_clusters(mixed,21,[123],'2026-12-01','2026-12-04')
+
+
 class Growth(unittest.TestCase):
     def test_strict_five_percentage_points_needs_adjacent_comparable_snapshots(self):
         module=load();assert module is not None
@@ -94,6 +109,15 @@ class Growth(unittest.TestCase):
 
 
 class Collection(unittest.TestCase):
+    def test_non_object_response_is_saved_then_rejected(self):
+        module=load();assert module is not None
+        for value in (None,[],"unexpected response"):
+            evidence=[]
+            with self.subTest(payload=value),self.assertRaises(ValueError):
+                module.collect('wb_laser_master',21,'2026-12-01','2026-12-04',transport=lambda plan:value,evidence_writer=evidence.append)
+            self.assertEqual(len(evidence),1)
+            self.assertFalse(evidence[0]['validated'])
+
     def test_missing_access_and_incomplete_metadata_stop_before_other_reads(self):
         module=load();assert module is not None
         with self.assertRaises(PermissionError):module.collect('wb_laser_master',21,'2026-12-01','2026-12-04')
@@ -140,6 +164,17 @@ class Collection(unittest.TestCase):
 
 
 class HTTPBoundary(unittest.TestCase):
+    def test_json_escaped_credential_echo_is_also_redacted(self):
+        from unittest.mock import Mock
+        from io import BytesIO
+        module=load();assert module is not None
+        credential='fixture-credential-not-real'
+        encoded=''.join('\\u%04x'%ord(char) for char in credential)
+        client=module.HTTPSReadTransport(lambda cabinet:credential,lambda plan:True)
+        client.opener=Mock();client.opener.open.return_value=BytesIO(('{"echo":"'+encoded+'"}').encode())
+        plan=module.request_plan('campaign','wb_laser_master',21,'2026-12-01','2026-12-04')
+        self.assertEqual(client(plan)['echo'],'[REDACTED]')
+
     def test_429_is_not_retried_and_retry_hint_is_safe(self):
         from unittest.mock import Mock
         from io import BytesIO
