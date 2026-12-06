@@ -19,6 +19,9 @@ RULES=((.1,3000),(.25,1000))
 STORES={'LM':'laser','НМБ':'novok','UW':'ultra'}
 MONTHS=('янв','фев','мар','апр','май','июн','июл','авг','сент','окт','нояб','дек')
 DRR_BASIS='operational-sku-cost/campaign-orders-x0.7'
+# Informational report filter only. Does not authorize pause/resume.
+SIGNIFICANT_CHANGE_PP=Decimal('5')
+HISTORY_LOOKBACK_DAYS=29
 
 def number(x):return type(x) in (int,float) and math.isfinite(x) and x>=0
 
@@ -66,7 +69,12 @@ def query_catalog(article,root):
     run=subprocess.run([sys.executable,'/home/hermes/.local/share/msp-defects-feedback/sync.py','query','--root',str(root),'--article',article],check=True,capture_output=True,text=True,timeout=20)
     return json.loads(run.stdout)
 
-def quality_note(records):
+def quality_note(records,*,allowed_skus=None):
+    if allowed_skus is not None:
+        allowed={canonical_sku(value) for value in allowed_skus};allowed.discard(None)
+        if not allowed:return 'Каталог жалоб: точный SKU показанного товара не подтверждён; чужие жалобы не приписаны.'
+        records=[record for record in records if canonical_sku(record.get('mapped_sku')) in allowed]
+    if not records:return 'Каталог жалоб: по показанному товару сопоставленных записей нет; это не доказывает отсутствие брака.'
     latest=max(records,key=lambda r:str(r.get('received_date') or ''))
     try:received=date.fromisoformat(latest['received_date']).strftime('%d.%m.%Y')
     except (ValueError,TypeError,KeyError):received='дата не установлена'
@@ -145,7 +153,11 @@ def build(root,google,snapshots,stamp,core):
         info=q['campaigns'].get(str(row['cabinet'])+':'+str(row['campaign_id']),{})
         records=info.get('records',[]);start=row.get('baseline_day',day)
         info['comparison_window']={'from':start,'to':day,'complaints_in_window':[r['source_row'] for r in records if r.get('received_date') and start<=r['received_date']<=day]}
-        if records:row['quality_note']=quality_note(records)
+        if records:
+            allowed=[row.get('sku')]
+            if row.get('diagnostic_request',{}).get('state') in ('COMPLETE','PARTIAL'):
+                allowed=row.get('deep_diagnostics',{}).get('analysis',{}).get('campaign_skus',allowed)
+            row['quality_note']=quality_note(records,allowed_skus=allowed)
     return report
 
 def enrich_diagnostics(report):
@@ -186,6 +198,21 @@ def table_items(table):
         out.append(value)
     return out
 
+def attach_aggregation(items,source,target):
+    if source.get('status')!='ok':raise ValueError('Aggregation unavailable')
+    table=next(table for table in source['tables'] if table['sheet_id']==401166776)
+    headers=table['headers'];tag=MONTHS[target[1]-1]+'.'+str(target[0])[-2:]
+    def at(row,name):return row['values'][headers.index(name)] if headers.count(name)==1 else None
+    for item in items:
+        matches=[row for row in table['records'] if row['campaign_id']==item['campaign_id'] and row['cabinet']==STORES.get(item['cabinet'])]
+        if len(matches)!=1:continue
+        row=matches[0]
+        item.update(ad_spend=at(row,'Затраты (руб) '+tag),ad_orders=at(row,'Заказ шт (ОпР) '+tag),ad_orders_sum=at(row,'Заказ руб (ОпР) '+tag))
+        members=re.split(r'[,;\s]+',str(row.get('all_skus') or ''))
+        item['imported_skus']=[value for value in members if canonical_sku(value) is not None]
+        item['membership_complete']=bool(members) and all(canonical_sku(value) is not None for value in members)
+        if row.get('sku')==item.get('sku'):item['article']=at(row,'артикул_наш_▼')
+
 def context(root,google,snapshots,stamp):
     local=stamp.astimezone(MSK);day=local.date();previous=day-timedelta(days=1)
     target=(previous.year,previous.month);month=f'{target[0]:04d}-{target[1]:02d}'
@@ -194,27 +221,19 @@ def context(root,google,snapshots,stamp):
     rows={r['campaign_id']:r for r in table_items(table)}
     for item in items:item.update(sku=rows[item['campaign_id']]['sku'],import_status=rows[item['campaign_id']]['import_status'])
     archive=snapshots.Archive(Path(root)/'snapshots-30d');history=[];meta={'month':month,'history_gaps':[],'aggregation_available':False}
-    for offset in range(1,15):
+    for offset in range(1,HISTORY_LOOKBACK_DAYS+1):
         old=(day-timedelta(days=offset)).isoformat()
         try:
             frame=archive.read(old);source=frame['sources']['operational']
             if source.get('analysis_period_verified') is not True:continue
-            history.append({'day':old,'month':frame['analysis_month'],'period_verified':True,'items':table_items(source['tables'][0])})
+            old_items=table_items(source['tables'][0])
+            try:attach_aggregation(old_items,frame['sources']['aggregation'],target)
+            except (ValueError,KeyError,IndexError,StopIteration):pass
+            history.append({'day':old,'month':frame['analysis_month'],'period_verified':True,'items':old_items})
         except (OSError,ValueError,KeyError,IndexError):meta['history_gaps'].append(old)
     try:
         agg=archive.read(day.isoformat())['sources']['aggregation']
-        if agg.get('status')!='ok':raise ValueError('Aggregation unavailable')
-        t=next(t for t in agg['tables'] if t['sheet_id']==401166776);headers=t['headers']
-        tag=MONTHS[target[1]-1]+'.'+str(target[0])[-2:]
-        def at(r,name):return r['values'][headers.index(name)] if headers.count(name)==1 else None
-        for item in items:
-            matches=[r for r in t['records'] if r['campaign_id']==item['campaign_id'] and r['cabinet']==STORES.get(item['cabinet'])]
-            if len(matches)!=1:continue
-            r=matches[0];item.update(ad_spend=at(r,'Затраты (руб) '+tag),ad_orders=at(r,'Заказ шт (ОпР) '+tag),ad_orders_sum=at(r,'Заказ руб (ОпР) '+tag))
-            members=re.split(r'[,;\s]+',str(r.get('all_skus') or ''))
-            item['imported_skus']=[x for x in members if canonical_sku(x) is not None]
-            item['membership_complete']=bool(members) and all(canonical_sku(x) is not None for x in members)
-            if r.get('sku')==item.get('sku'):item['article']=at(r,'артикул_наш_▼')
+        attach_aggregation(items,agg,target)
         meta['aggregation_available']=True
     except (OSError,ValueError,KeyError,IndexError,StopIteration):pass
     return enrich_products(items),history,meta
@@ -265,23 +284,38 @@ def publish(root,store,report,transport_factory,write):
         return record
 
 def analyse(items,history,*,day,month):
-    selected=[];unknown=0;active=0;conflicts=0;known_spends=[];conflict_items=[]
+    selected=[];unknown=0;active=0;conflicts=0;known_spends=[];conflict_items=[];evaluations=[]
     today=date.fromisoformat(day)
     frames=sorted([f for f in history if f.get('period_verified') is True and f.get('month')==month and
-                   today-timedelta(days=14)<=date.fromisoformat(f['day'])<today],key=lambda f:f['day'])
+                   today-timedelta(days=HISTORY_LOOKBACK_DAYS)<=date.fromisoformat(f['day'])<today],key=lambda f:f['day'])
     for original in items:
         if original.get('status') not in ACTIVE:continue
         control=str(original.get('import_status') or '').strip().casefold()
         if control and any(x in control for x in ('пауз','заверш','отключ')):
             conflicts+=1;conflict_items.append(dict(original));continue
         active+=1;row=dict(original);spend,drr=row.get('spend'),row.get('drr')
+        row.update(comparisons=[],anomalies=[]);evaluations.append(row)
         if number(spend):known_spends.append(spend)
         no_orders=(number(row.get('ad_spend')) and row['ad_spend']>=NEAR_RATIO*min(s for _,s in RULES) and
                    number(row.get('ad_orders')) and row['ad_orders']==0 and number(row.get('ad_orders_sum')) and row['ad_orders_sum']==0)
         if no_orders:row.update(reason='no_orders',score=2,detail='По рекламному импорту заказано 0 шт. Проверить поступление заказов; рассмотреть паузу, не меняя условий автоматики.')
+        if not no_orders and number(row.get('ad_spend')) and row['ad_spend']>0 and number(row.get('ad_orders')) and row['ad_orders']==0 and number(row.get('ad_orders_sum')) and row['ad_orders_sum']==0:
+            observed=[]
+            for frame in frames:
+                if sum(other['day']==frame['day'] for other in frames)!=1:continue
+                matches=[old for old in frame['items'] if (old.get('campaign_id'),old.get('cabinet'))==(row.get('campaign_id'),row.get('cabinet'))]
+                if len(matches)!=1:continue
+                old=matches[0]
+                if (number(old.get('ad_orders')) and old['ad_orders']>0) or (number(old.get('ad_orders_sum')) and old['ad_orders_sum']>0):
+                    observed=[];break
+                if all(number(old.get(field)) for field in ('ad_spend','ad_orders','ad_orders_sum')) and old['ad_spend']>0 and old['ad_orders']==old['ad_orders_sum']==0:
+                    observed.append((frame['day'],old['ad_spend']))
+            if len(observed)>=2 and (today-date.fromisoformat(observed[0][0])).days>=2 and row['ad_spend']>observed[0][1] and all(before[1]<=after[1] for before,after in zip(observed,observed[1:]+[(day,row['ad_spend'])])):
+                row.update(reason='persistent_no_orders',score=1,baseline_day=observed[0][0],no_order_observations=observed,
+                    detail='Расход без заказанных товаров повторяется на срезах '+date.fromisoformat(observed[0][0]).strftime('%d.%m')+'–'+today.strftime('%d.%m')+'; проверить запросы и переход к заказу, это не разрешение на паузу.')
         if not number(spend) or not number(drr):
             unknown+=1
-            if no_orders:selected.append(row)
+            if row.get('reason') in ('no_orders','persistent_no_orders'):selected.append(row)
             continue
         assert isinstance(spend,(int,float)) and isinstance(drr,(int,float))
         prior=[]
@@ -292,7 +326,7 @@ def analyse(items,history,*,day,month):
             if len(matches)==1:prior.append((frame['day'],matches[0]))
         if prior and round(drr*100,1)>round(prior[0][1]['drr']*100,1):
             old_day,old=prior[0];row.update(baseline_day=old_day,baseline_drr=old['drr'])
-            if not no_orders and prior[0][1]['drr']<max(d for d,_ in RULES)<=drr:
+            if not no_orders and prior[0][1]['drr']<max(d for d,_ in RULES)<=drr and (Decimal(str(drr))-Decimal(str(old['drr'])))*100>SIGNIFICANT_CHANGE_PP:
                 row.update(reason='drr_up',score=1,comparison_kind='multiday_risk_crossing',detail='Рост вывел ДРР к действующему высокому уровню; требуется углублённая проверка, причина не установлена.')
         adjacent=[(old_day,old) for old_day,old in prior if old_day==(today-timedelta(days=1)).isoformat()]
         if len(adjacent)==1:
@@ -303,9 +337,18 @@ def analyse(items,history,*,day,month):
                            detail='Рост между соседними утренними срезами строго более 5 п.п.; нужны статистика WB и поисковые кластеры. Причина не установлена.')
             elif delta<0 and row.get('comparison_kind')=='multiday_risk_crossing':
                 row.pop('reason',None)
-            if not no_orders and old['drr']>max(d for d,_ in RULES)>drr and round(old['drr']*100,1)>round(drr*100,1):
+            if not no_orders and old['drr']>max(d for d,_ in RULES)>drr and -delta*100>SIGNIFICANT_CHANGE_PP:
                 row.update(reason='drr_down',score=1,baseline_day=old_day,baseline_drr=old['drr'],comparison_kind='adjacent_risk_recovery',
                            detail='ДРР снизился через прежний высокий уровень; это не подтверждение прибыли и не разрешение на возобновление.')
+        row['comparisons']=[dict(from_day=old_day,to_day=day,span_days=(today-date.fromisoformat(old_day)).days,
+            from_drr=old['drr'],to_drr=drr,delta_pp=str((Decimal(str(drr))-Decimal(str(old['drr'])))*100),
+            direction='worse' if drr>old['drr'] else 'better' if drr<old['drr'] else 'unchanged') for old_day,old in prior]
+        row['anomalies']=[value for value in row['comparisons'] if abs(Decimal(value['delta_pp']))>SIGNIFICANT_CHANGE_PP]
+        if row.get('reason') not in ('drr_up','drr_down','no_orders') and row['anomalies']:
+            change=max(row['anomalies'],key=lambda value:(abs(Decimal(value['delta_pp'])),value['span_days']))
+            row.update(reason='drr_up' if change['direction']=='worse' else 'drr_down',score=2,
+                baseline_day=change['from_day'],baseline_drr=change['from_drr'],comparison_kind='multiperiod_observations',
+                detail='Значимое изменение между сопоставимыми срезами за '+str(change['span_days'])+' дн.; это не суточный ДРР, причина не установлена и команды не разрешены.')
         if row.get('reason')=='drr_up':
             row['diagnostic_request']={'state':'PROTECTED_TRANSPORT_NOT_CONNECTED','campaign_id':row['campaign_id'],
                 'cabinet':{'LM':'wb_laser_master','НМБ':'wb_novokshenov','UW':'wb_dmitrieva'}.get(row['cabinet']),
@@ -318,14 +361,21 @@ def analyse(items,history,*,day,month):
             row.update(reason='triggered' if hit else 'near_pause',score=4 if hit else 3,
                        detail='Условие автопаузы достигнуто; проверить результат обработки.' if hit else 'Близко к действующим условиям паузы; следить за поступлением заказов.')
             selected.append(row)
-        elif row.get('reason') in ('drr_up','drr_down','no_orders'):selected.append(row)
+        elif row.get('reason') in ('drr_up','drr_down','no_orders','persistent_no_orders'):selected.append(row)
     selected.sort(key=lambda r:(-r['score'],-(r['spend'] if number(r.get('spend')) else r.get('ad_spend',0)),str(r['cabinet']),r['campaign_id']))
+    display=selected[:5];improved=[row for row in selected if row.get('reason')=='drr_down']
+    if improved and display and not any(row.get('reason')=='drr_down' for row in display) and display[-1]['score']<3:
+        display=display[:-1]+[improved[0]]
     frame_days={f['day'] for f in frames};span=0
     for offset in range(1,15):
         if (today-timedelta(days=offset)).isoformat() not in frame_days:break
         span=offset
     return {'day':day,'month':month,'active_count':active,'unknown_count':unknown,
-            'selected':selected[:5],'other_attention':max(0,len(selected)-5),'history_days':span,'status_conflicts':conflicts,
+            'evaluations':evaluations,'comparison_campaigns':sum(bool(row['comparisons']) for row in evaluations),
+            'compared_spans':sorted({change['span_days'] for row in evaluations for change in row['comparisons']}),
+            'improving_campaigns':sum(row.get('reason')=='drr_down' or any(change['direction']=='better' for change in row['anomalies']) for row in evaluations),
+            'worsening_campaigns':sum(any(change['direction']=='worse' for change in row['anomalies']) for row in evaluations),
+            'selected':display,'other_attention':max(0,len(selected)-len(display)),'history_days':span,'status_conflicts':conflicts,
             'status_conflict_items':conflict_items,
             'all_known_low_spend':bool(active) and len(known_spends)==active and max(known_spends)<NEAR_RATIO*min(s for _,s in RULES)}
 
@@ -353,7 +403,7 @@ def render(report):
     if not report['selected'] and report['all_known_low_spend']:lines.append('По проверенным расходам условия паузы пока не достигнуты; наблюдаем поступление заказов.')
     for row in report['selected']:
         label=product_label(row)
-        metrics=(f"Затраты РК {row['ad_spend']:.2f} ₽ · заказано 0 шт. по импорту." if row['reason']=='no_orders' else
+        metrics=(f"Затраты РК {row['ad_spend']:.2f} ₽ · заказано 0 шт. по импорту." if row['reason'] in ('no_orders','persistent_no_orders') else
                  f"ДРР {row['drr']*100:.1f}% · расход по таблице {row['spend']:.2f} ₽.")
         if 'baseline_drr' in row:
             metrics=f"ДРР {row['baseline_drr']*100:.1f}% → {row['drr']*100:.1f}% ("+date.fromisoformat(row['baseline_day']).strftime('%d.%m')+'–'+date.fromisoformat(report['day']).strftime('%d.%m')+f"); расход по таблице {row['spend']:.2f} ₽."
@@ -362,13 +412,21 @@ def render(report):
             metrics+=f"\nРекламный импорт: расход {row['ad_spend']:.2f} ₽; заказано {int(row['ad_orders'])} шт. на {row['ad_orders_sum']:.2f} ₽."
         icon='🟢 ' if row['reason']=='drr_down' else '🟠 '
         lines.extend(['',icon+str(CABINETS.get(row['cabinet'],row['cabinet']))+' · РК '+str(row['campaign_id'])+' · '+label,metrics,row['detail']])
+        # Retain material opposite-direction findings instead of declaring the
+        # entire history improving/worsening from a single chosen interval.
+        direction='better' if row['reason']=='drr_down' else 'worse'
+        alternatives=[change for change in row.get('anomalies',[]) if change['direction']!=direction and change['from_day']!=row.get('baseline_day')]
+        if alternatives:
+            change=max(alternatives,key=lambda value:abs(Decimal(value['delta_pp'])))
+            lines.append('Другой интервал '+date.fromisoformat(change['from_day']).strftime('%d.%m')+'–'+date.fromisoformat(change['to_day']).strftime('%d.%m')+
+                f": ДРР {change['from_drr']*100:.1f}% → {change['to_drr']*100:.1f}%; направление отличается.")
         if row.get('deep_note'):lines.append(row['deep_note'])
         if row.get('quality_note'):lines.append(row['quality_note'])
     if report['other_attention']:lines.append('\nЕщё '+str(report['other_attention'])+' РК требуют внимания; показано приоритетных: '+str(len(report['selected']))+'.')
     if not report['selected']:
         if not report['active_count'] and not report['status_conflicts']:lines.append('Активных РК по таблице нет.')
         elif report['unknown_count']:lines.append('Оценка неполна: у '+str(report['unknown_count'])+' активных РК ДРР не рассчитан.')
-        elif not report['status_conflicts'] and not report['other_attention']:lines.append('По активным кампаниям существенных ухудшений не выявлено.')
+        elif not report['status_conflicts'] and not report['other_attention'] and report.get('comparison_campaigns',0):lines.append('На проверенных сопоставимых интервалах значимых улучшений/ухудшений не найдено; это не подтверждение прибыльности.')
     elif report['unknown_count']:lines.append('\nУ '+str(report['unknown_count'])+' активных РК ДРР не рассчитан.')
     if report['status_conflicts']:
         conflicts=report.get('status_conflict_items',[])
@@ -380,6 +438,13 @@ def render(report):
             lines.append('В таблице «'+status+'», в импортном контроле «'+control+'».')
         if report['status_conflicts']>len(conflicts[:3]):lines.append('Остальные расхождения — в журнале: '+str(report['status_conflicts']-len(conflicts[:3]))+'.')
         lines.append('В подборку активных РК не включены; причина расхождения не подтверждена.')
+    compared=report.get('comparison_campaigns',0);spans=report.get('compared_spans',[])
+    lines.append('Проверено активных РК: '+str(report['active_count'])+'; сопоставимые ДРР-срезы: '+str(compared)+'.')
+    if spans:
+        label=', '.join(map(str,spans)) if len(spans)<=8 else str(min(spans))+'–'+str(max(spans))+' (доступных длин: '+str(len(spans))+')'
+        lines.append('Проверены изменения до последнего среза за '+label+' дн.; это не отдельный ДРР каждой недели.')
+        lines.append('Значимый рост ДРР: '+str(report.get('worsening_campaigns',0))+' РК; улучшения: '+str(report.get('improving_campaigns',0))+'. На разных отрезках направления могут отличаться.')
+    if compared<report['active_count']:lines.append('У '+str(report['active_count']-compared)+' РК нет сопоставимой ДРР-истории; благополучие не подтверждено.')
     if report['history_days']<14:lines.append('Сопоставимая история за 14 дней ещё не накоплена.')
     if report.get('quality_summary'):lines.append(report['quality_summary'])
     lines.extend(recovery_lines(report.get('resume',{}),report.get('source_items',[])))
@@ -388,6 +453,10 @@ def render(report):
     text='\n'.join(lines)
     if len(text)>3900:
         if report['selected']:
-            return render(dict(report,selected=report['selected'][:-1],other_attention=report['other_attention']+1))
+            remove=len(report['selected'])-1
+            if report['selected'][remove]['reason']=='drr_down':
+                alternatives=[index for index,row in enumerate(report['selected'][:-1]) if row['reason']!='drr_down' and row['score']<3]
+                if alternatives:remove=alternatives[-1]
+            return render(dict(report,selected=[row for index,row in enumerate(report['selected']) if index!=remove],other_attention=report['other_attention']+1))
         raise ValueError('Mini-report exceeds one Telegram message')
     return text
