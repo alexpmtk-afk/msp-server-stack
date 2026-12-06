@@ -10,7 +10,7 @@ metadata:
 ---
 # МСП — обработка сигналов Marketplace
 
-Общая архитектура оценки рекламы05.12.2026: читать references/advertising-analysis-architecture.md и docs/signals/ADVERTISING_ANALYSIS_ARCHITECTURE.md; общий CLI/API, денежные базы/штуки/атрибуция, отбор значимости и граница подготовленного/живого доступа обязательны для любого анализа. Для подключения читать references/advertising-protected-reader.md и docs/signals/ADVERTISING_PROTECTED_READER.md: отдельный owner-only socket/root-reader, cache/квоты без replay, допуск только root-owned READY с точным release. Подготовку, установку, реальный RPC/API и первый09:45 различать; финансовый helper/секреты/управление/пороги не расширены.
+Реклама06.12: references/advertising-multiperiod.md; читать references/advertising-analysis-architecture.md и docs/signals/ADVERTISING_ANALYSIS_ARCHITECTURE.md; общий CLI/API, денежные базы/штуки/атрибуция, отбор значимости и граница подготовленного/живого доступа обязательны для любого анализа. Для подключения читать references/advertising-protected-reader.md и docs/signals/ADVERTISING_PROTECTED_READER.md: отдельный owner-only socket/root-reader, cache/квоты без replay, допуск только root-owned READY с точным release. Подготовку, установку, реальный RPC/API и первый09:45 различать; финансовый helper/секреты/управление/пороги не расширены.
 
 ## Приветствия Hermes Group —03.12.2026
 

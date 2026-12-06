@@ -26,7 +26,8 @@ class ReadPlan(unittest.TestCase):
         contract=json.loads((repo/'config/msp-data/semantics/advertising_analysis.json').read_text())
         self.assertEqual(contract['reads'],{name:{'method':method,'path':path} for name,(method,path) in module.READS.items()})
         self.assertEqual(contract['daily_report']['daily_growth_strictly_greater_pp'],5)
-        self.assertIsNone(contract['daily_report']['multiday_new_numeric_delta_threshold'])
+        # Owner06.12 approved the symmetric informational5pp filter.
+        self.assertEqual(contract['daily_report']['multiday_new_numeric_delta_threshold'],5)
         self.assertFalse(contract['new_advertising_mutations_authorized'])
         original=json.loads((repo/'config/msp-data/semantics/advertising.json').read_text())
         self.assertEqual((original['rules']['SIG-021']['drr_gt'],original['rules']['SIG-021']['spend_gt']),(.1,3000))

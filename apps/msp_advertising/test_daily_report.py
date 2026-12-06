@@ -56,7 +56,9 @@ class ReportTests(unittest.TestCase):
   self.assertEqual(row['diagnostic_request']['end'],'2026-12-04')
   self.assertFalse(row['diagnostic_request']['mutations_allowed'])
   changed=[dict(history[0],day='2026-12-03')]
-  self.assertEqual(m.analyse([item(spend=200,drr=.111)],changed,day='2026-12-05',month='2026-12')['selected'],[])
+  # Owner06.12: a material two-day change must also be considered.
+  longer=m.analyse([item(spend=200,drr=.111)],changed,day='2026-12-05',month='2026-12')['selected']
+  self.assertEqual(longer[0]['comparison_kind'],'multiperiod_observations')
 
  def test_insignificant_multiday_changes_do_not_fill_the_report(self):
   m=load();assert m
