@@ -1,0 +1,11 @@
+[Unit]
+Description=Dispatch only an existing due MCP QRsite retry
+
+[Service]
+Type=oneshot
+Environment=HERMES_HOME=/home/hermes/.hermes
+Environment=TZ=Europe/Moscow
+WorkingDirectory=/home/hermes/.local/share/msp/morning-checks/release
+ExecStart=/usr/bin/python3 /home/hermes/.local/share/msp/morning-checks/release/runtime.py schedule --retry-only
+TimeoutStartSec=30
+UMask=0077

@@ -1,0 +1,81 @@
+{
+  "rule": "MSP_PRODUCTION_WOOD_SOURCE_V1_20261202",
+  "catalog": "МП Загрузка производства ИП Таранов, ИП Шалаев",
+  "spreadsheet_id": "1eeY3q1XpOG_OfimJRVmja3TLQzAwypaI_GaCqjUt0lw",
+  "tab": "Загрузка ",
+  "gid": "0",
+  "table": "production_wood_order",
+  "view": "v_production_wood",
+  "columns": {
+    "requester": "A Кто заказчик",
+    "production_site": "B Производство",
+    "internal_article": "C Артикул",
+    "product_name": "D Название товара",
+    "requested_qty": "E Кол-во",
+    "raw_only_cost_sum": "F сумма себестоимости",
+    "delivered_qty": "G Приняли Факт",
+    "reference_only_remainder": "H Осталось",
+    "placed_date": "I Дата размещения заказа",
+    "confirmed_date": "J Подтвержденный срок",
+    "comment": "K Комментарий ",
+    "instructions_raw": "L Инструкция к таблице",
+    "extra_raw": "M:X"
+  },
+  "absent_fields": [
+    "order_number",
+    "invoice_number",
+    "desired_at",
+    "responsible"
+  ],
+  "remaining_qty": "max(E-G,0); empty G=0 for calculation, retain raw; negative H retained",
+  "meaningful_order_columns": [
+    "B",
+    "C",
+    "D",
+    "E",
+    "I",
+    "J",
+    "K"
+  ],
+  "template": "requester МП + G/H zeros alone is not an order",
+  "missing_article_business_row": "retain separately with quality issue and physical source coordinates; do not infer article",
+  "requester_for_sig002": "МП",
+  "raw_preservation": "all A:X including F/H/L/M:X; preserve exact source row and article slash/suffixes",
+  "source_contract": "docs/data-sources/PRODUCTION_WOOD_SOURCE_CONTRACT.md",
+  "contact_route": "wood_table_only; owner 2026-12-02: no contacts yet; apply base three-catalog advice without private messages/contact hold; never substitute other routes",
+  "status": "SCHEMA_VERIFIED_PREPARED_RUNTIME_ACCEPTANCE_SEPARATE",
+  "grid_observed": {
+    "rows": 999,
+    "columns": 24,
+    "not_order_count_or_future_limit": true
+  },
+  "source_readonly": true,
+  "price_cost_decision_from_F": false,
+  "daily_schedule_prepared": {
+    "local_time": "07:05",
+    "timezone": "Europe/Moscow",
+    "installation_claimed": false
+  },
+  "source_availability_prepared": {
+    "local_time": "06:10",
+    "timezone": "Europe/Moscow",
+    "runtime_inventory_14_guard_requires_change": true
+  },
+  "yes_only_policy_unchanged": "SIG002_YES_ONLY_PRICE_COMMAND_V1_20261126",
+  "headers_A_L": [
+    "Кто заказчик",
+    "Производство",
+    "Артикул",
+    "Название товара",
+    "Кол-во",
+    "сумма себестоимости",
+    "Приняли Факт",
+    "Осталось",
+    "Дата размещения заказа",
+    "Подтвержденный срок",
+    "Комментарий ",
+    "Инструкция к таблице"
+  ],
+  "source_id": "production_wood",
+  "source_family": "wood"
+}

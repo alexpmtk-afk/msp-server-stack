@@ -1,0 +1,8 @@
+--- a/.hermes/plugins/msp-sig013-live/__init__.py
++++ b/.hermes/plugins/msp-sig013-live/__init__.py
+@@ -31 +31 @@
+-def wire_sig013_live_polling_v1(application,adapter):
++def wire_sig013_live_nameless_greeting_v1(application,adapter):
+@@ -93 +93 @@
+-    ctx.register_platform_handler('telegram',wire_sig013_live_polling_v1)
++    ctx.register_platform_handler('telegram',wire_sig013_live_nameless_greeting_v1)

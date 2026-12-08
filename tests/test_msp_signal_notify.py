@@ -3,6 +3,7 @@ import importlib.util
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import date
 from pathlib import Path
 
@@ -14,6 +15,10 @@ spec.loader.exec_module(m)
 
 class PassiveNotifierTests(unittest.TestCase):
     def setUp(self):
+        # Legacy passive fixtures must not read this host's live-advertising settings.
+        owns = patch.object(m, 'advertising_live_owns', return_value=False)
+        owns.start()
+        self.addCleanup(owns.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         self.archive = self.root / "archive.sqlite3"

@@ -114,3 +114,8 @@ See:
 - `REVIEWED_RULES_2026-10-05.md` — the six reviewed rules.
 
 Automatic execution remains disabled. The next stage begins only after the required safe API/MCP action tools are supplied and independently verified.
+
+
+## Производство SIG-002 — три источника,02.12.2026
+
+Реестр: [PRODUCTION_CATALOGS.md](../data-sources/PRODUCTION_CATALOGS.md). Точный контракт дерева: [PRODUCTION_WOOD_SOURCE_CONTRACT.md](../data-sources/PRODUCTION_WOOD_SOURCE_CONTRACT.md). Все три свежих каталога обязательны; дерево table-only по ответу владельца «пока не кому», без ЛС/контактного ожидания и чужих пар. Исходная дата/N, приёмка/сроки и цена только по авторизованному Да сохраняются. Код загрузки apps/msp_production_sync/sync.py, оценки apps/msp_signal_notify/production_advice.py, установленного SIG-002 workflow apps/msp_sig002_production_live. Исходные данные/БД/учётные данные не публикуются; не запускать второй worker.

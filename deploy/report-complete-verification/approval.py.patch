@@ -1,0 +1,30 @@
+--- a/approval.py
++++ b/approval.py
+@@ -11,6 +11,7 @@
+ DEST_THREAD=None
+ PROMPT='Отправить в основной чат?'
+ DB=Path('/opt/mcp/data/msp/msp_reports.sqlite3')
++COMPARISON_ROOT=Path(__file__).resolve().parent
+ class Refused(RuntimeError):pass
+ def now():return datetime.now(timezone.utc).isoformat()
+ def init(c):
+@@ -22,6 +23,9 @@
+  c=sqlite3.connect('file:'+str(db)+'?mode=rw',uri=True,timeout=15);c.row_factory=sqlite3.Row;return c
+ 
+ def prepare(db,date,snapshot_id):
++ if date>='2026-12-03':
++  import comparison_gate
++  if not comparison_gate.saved_ready(COMPARISON_ROOT,date,snapshot_id):raise Refused('Полная сверка кабинетов не подтверждена; финансовый отчёт заблокирован')
+  c=connect(db)
+  try:
+   init(c);token=secrets.token_hex(12)
+@@ -60,6 +64,9 @@
+   if r['state']!='pending':raise Refused('Отправка уже обрабатывается или требует проверки; повтор заблокирован')
+   if answer=='n':
+    c.execute('UPDATE report_approval SET state=?,actor_id=?,updated_utc=? WHERE token=?',('no',user,now(),token));c.commit();return {'state':'no'}
++  if r['report_date']>='2026-12-03':
++   import comparison_gate
++   if not comparison_gate.saved_ready(COMPARISON_ROOT,r['report_date'],r['snapshot_id']):raise Refused('Полная сверка кабинетов не подтверждена; пересылка заблокирована')
+   c.execute('UPDATE report_approval SET state=?,actor_id=?,updated_utc=? WHERE token=?',('sending',user,now(),token));c.commit()
+   phase='telegram_send'
+   try:

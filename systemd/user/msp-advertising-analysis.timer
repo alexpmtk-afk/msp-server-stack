@@ -1,0 +1,12 @@
+[Unit]
+Description=Анализ рекламы — ежедневно в 09:45 МСК
+
+[Timer]
+OnCalendar=*-*-* 09:45:00 Europe/Moscow
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=msp-advertising-analysis.service
+
+[Install]
+WantedBy=timers.target

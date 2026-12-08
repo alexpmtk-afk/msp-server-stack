@@ -1,0 +1,3 @@
+# Exact false positive: public event-kind literal sig002_recommendation, not a credential.
+# Verified source AST at the reported call site. No rule/path-wide suppression.
+85633b7bf27d1d2067131fd1825a1c8f7600630d:apps/msp_sig002_production_live/notifier_candidate.py:generic-api-key:200

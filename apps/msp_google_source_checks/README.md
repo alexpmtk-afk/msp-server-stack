@@ -1,0 +1,3 @@
+# Source-check production integration
+
+Source snapshot of the installed inventory/assessment reader used by the existing daily 06:10 Moscow check. It statically reads importer constants (no importer execution), compares the exact reviewed source-id set instead of a fixed 14-source count, includes production_wood as the fifteenth source and excludes unnamed auxiliary columns from unique-header checks while retaining the full projection. The existing worker reads the separate wood book-id configuration through the included drop-in. It does not start an importer, send another report or change today's delivery history. Installed 14 offline tests and one direct read-only wood check were exercised; the next scheduled check remains a separate future event.
