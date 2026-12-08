@@ -1,3 +1,6 @@
 # Exact false positive: public event-kind literal sig002_recommendation, not a credential.
 # Verified source AST at the reported call site. No rule/path-wide suppression.
+# Exact historical false positive: deterministic SIG015 operation request_key,
+# built as 'sig015-remove-' + sha256(item['item_key']), not an access credential.
+2dd27d1dde86987119aea1f3c667a4647d140c63:apps/msp_sig015_test/live.py:generic-api-key:345
 85633b7bf27d1d2067131fd1825a1c8f7600630d:apps/msp_sig002_production_live/notifier_candidate.py:generic-api-key:200
