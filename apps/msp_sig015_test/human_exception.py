@@ -72,6 +72,11 @@ def finalize(worker,item):
     # Crash after finish() checkpoint cannot lose the final notice or re-arm a choice.
     with worker.db:
         worker.db.execute("UPDATE sig015_exception_decisions SET state='done' WHERE token=?",(row['token'],))
+        # Partial stages own residual coverage even when this decision was
+        # created before the first stage existed. Never queue a legacy duplicate.
+        try:from .partial_batches import exists
+        except ImportError:from partial_batches import exists
+        if exists(worker.db,item['signal_id']):return
         if not row['followup_required']:return
         if worker.db.execute('SELECT 1 FROM sig015_test_outbox WHERE outbox_key=?',('sig015-human:'+row['token']+':owner',)).fetchone():return
         chunks=worker.report_chunks([worker.detail(item,e)],item['signal_id'])

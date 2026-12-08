@@ -1,5 +1,6 @@
 {
   "signal_type": "SIG-015",
+  "report_product_context": {"rule":"MSP_REPORT_PRODUCT_CONTEXT_V1_20261208","required_subject":["product_name_if_known","literal_internal_article"],"missing_article_fallback":["marketplace","cabinet","sku"],"dedupe_different_products":false,"retain_warnings":true,"daily_reuse_context_required":true,"partial_batch_context_required":true,"google_action_unchanged":true,"replay_old_messages":false},
   "company_read_reuse": {"rule":"SIG015_COMPANY_INITIAL_REUSE_V1_20261203","runtime_flag":"company_read_reuse","same_signal_article_company_block_scope":true,"verified_initial_observation_only":true,"unknown_retry_mutation_reuse":false,"fresh_precommand_postcommand_reads":true,"preserve_original_read_at":true,"copy_not_new_anchor":true,"lookup_max_candidates":100,"cache_hits_consume_network_slice":false,"max_slice_logical_steps":256,"guide":"docs/signals/SIG015_COMPANY_READ_REUSE.md"},
   "initial_read_reuse": {"rule":"SIG015_INITIAL_READ_REUSE_V1_20261203","runtime_flag":"initial_read_reuse","same_inspection_wb_metadata":true,"same_signal_verified_allocation_observations":true,"strict_identity_and_qrsite_scope":true,"inner_source_id_required":true,"reuse_unknown_retry_inflight_control":false,"fresh_ozon_control_required":true,"fresh_each_precommand_inspection":true,"preserve_original_timestamps":true,"new_measurement":false,"cache_hit_network_attempts":0,"started_scans_not_converted":true,"quotas_journal_commands_uncertain_unchanged":true,"guide":"docs/signals/SIG015_INITIAL_READ_REUSE.md"},
   "stock_read_throughput": {"rule":"SIG015_STOCK_READ_THROUGHPUT_V1_20261202","runtime_flag":"stock_read_budget","stock_lane_per_rolling_60_seconds":20,"unchanged_legacy_lane_per_rolling_60_seconds":10,"combined_max_per_rolling_60_seconds":30,"combined_max_per_rolling_second":2,"stock_gap_seconds":3.05,"legacy_sdk_unchanged_and_hash_guarded":true,"remote_limits_and_readonly_required":true,"persistent_budget_no_reset":true,"distribution_slice_reads":24,"stop_starting_new_reads_after_seconds":120,"existing_call_deadline_seconds":110,"preserve_business_matrix_and_history":true,"guide":"docs/signals/SIG015_READ_THROUGHPUT.md"},
@@ -340,5 +341,18 @@
     ],
     "retry_business_commands": false,
     "old_signal_replay": false
+  },
+  "partial_human_batches": {
+    "rule": "MSP_HUMAN_WAIT_PARTIAL_BATCH_V1_20261204",
+    "guide": "docs/signals/HUMAN_WAIT_PARTIAL_BATCHES.md",
+    "exact_item_claims": true,
+    "legacy_outbox_immutable": true,
+    "unknown_never_replay": true,
+    "all_technical_checks_preserved": true,
+    "original_parent_only": true,
+    "whole_signal_reuse_requires_all_items_and_deliveries": true,
+    "implemented_handlers": [
+      "SIG-015"
+    ]
   }
 }

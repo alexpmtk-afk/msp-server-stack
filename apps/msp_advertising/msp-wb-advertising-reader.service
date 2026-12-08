@@ -1,0 +1,42 @@
+[Unit]
+Description=MSP protected Wildberries advertising reader (no mutations)
+Requires=msp-wb-advertising-reader.socket
+After=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/msp-wb-advertising-reader/protected_reader.py
+WorkingDirectory=/var/lib/msp-wb-advertising-reader
+StateDirectory=msp-wb-advertising-reader
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+InaccessiblePaths=-/opt/mcp/secrets -/etc/ssh /etc/shadow /etc/gshadow
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadOnlyPaths=/etc/msp-marketplace-reports/cabinets.json
+MemoryMax=256M
+MemorySwapMax=0
+TasksMax=8
+CPUQuota=50%
+LimitNOFILE=64
+Restart=no
+TimeoutStopSec=15
+UnsetEnvironment=PYTHONPATH PYTHONHOME LD_PRELOAD LD_LIBRARY_PATH SSL_CERT_FILE SSL_CERT_DIR HTTPS_PROXY HTTP_PROXY ALL_PROXY

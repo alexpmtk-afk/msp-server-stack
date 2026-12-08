@@ -1,0 +1,14 @@
+[Unit]
+Description=Анализ рекламы — ежедневный запуск без LLM
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/hermes/.local/share/msp/advertising/daily
+ExecStart=/home/hermes/.hermes/installs/019d0d114d22b7e6/environments/6d20a718d7b64ca58972463b9ba02aae/venv/bin/python3 -I -B /home/hermes/.local/share/msp/advertising/daily/daily_entry.py launch
+Environment=TZ=Europe/Moscow
+Environment=TMPDIR=/home/hermes/.hermes/cache/scratch
+UMask=0077
+NoNewPrivileges=true
+Restart=no
+TimeoutStartSec=60

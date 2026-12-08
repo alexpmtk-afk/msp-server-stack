@@ -8,6 +8,7 @@ labeled simulated; only the price signal receives a conservative advisory.
 from __future__ import annotations
 import argparse
 import hashlib
+import json
 import os
 import re
 import sqlite3
@@ -51,6 +52,18 @@ COVER = re.compile(r"_(\d{1,3})(?!\d)")
 DATE = re.compile(r"(?<![\d.])(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\d{1,2}(?:\.\d{4}|\.\d{2})?)(?![\d.])")
 ITEM_START = re.compile(r"(?i)(?<!\w)товар\s*(?:№\s*)?\d+\s*[:.)-]")
 MSK = ZoneInfo("Europe/Moscow")
+
+
+def advertising_live_owns(code, settings_path=Path('/home/hermes/.local/share/msp/advertising/settings.json')):
+    """The dedicated campaign worker owns all live advertising reports.
+
+    Read dynamically so its installation need not change other signal flags.
+    An unreadable existing configuration is an error, never a simulated success.
+    """
+    if code not in ('SIG-021', 'SIG-022') or not settings_path.exists():
+        return False
+    settings = json.loads(settings_path.read_text())
+    return settings.get('enabled') is True and settings.get('mode') == 'live'
 
 
 def normalized(text: str) -> str:
@@ -222,6 +235,9 @@ def run_once(archive_path=ARCHIVE_PATH, state_path=STATE_PATH, sender=None, toda
             if sig is None:
                 continue
             stats["recognized"] += 1
+            if advertising_live_owns(sig[0]):
+                stats['advertising_deferred'] = stats.get('advertising_deferred', 0) + 1
+                continue
             digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
             old = state.execute("SELECT fingerprint FROM notifications WHERE chat_id=? AND message_id=?",
                                 (CHANNEL_ID, mid)).fetchone()
