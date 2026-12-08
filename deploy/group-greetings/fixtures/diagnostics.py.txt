@@ -1,0 +1,18 @@
+def greeting_overlay(base,hashes):
+    path=base/'greeting-20261203.json'
+    if not path.exists():return dict(hashes),[]
+    overlay=json.loads(path.read_text())
+    assert overlay['policy']=='MSP_GROUP_NAMELESS_GREETING_V1_20261203'
+    for name,key in [('installation.json','base_installation_sha256'),('repair-20261127.json','base_maintenance_sha256')]:
+        assert hashlib.sha256((base/name).read_bytes()).hexdigest()==overlay[key],name
+    result=dict(hashes)
+    for target,change in overlay['sha256_overrides'].items():
+        assert result.get(target)==change['before_sha256'],target
+        result[target]=change['after_sha256']
+    return result,overlay['legacy_group_deliveries']
+
+def group_delivery_matches(delivery,day,added,render,legacy):
+    if delivery[2]==render(added):return True
+    digest=hashlib.sha256(delivery[2].encode()).hexdigest()
+    return any(row['day']==day and str(row['message_id'])==str(delivery[1]) and
+               row['added_rows']==added and row['summary_sha256']==digest for row in legacy)

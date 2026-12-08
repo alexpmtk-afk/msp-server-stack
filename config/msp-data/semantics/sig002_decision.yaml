@@ -1,0 +1,346 @@
+{
+  "version": "SIG002_DECISION_V2_20261027",
+  "price_command_policy": {
+    "version": "SIG002_YES_ONLY_PRICE_COMMAND_V1_20261126",
+    "routes": [
+      "msp2",
+      "msp169"
+    ],
+    "authorization": "explicit authorized yes on exact live source+SKU+marketplace+cabinet card only",
+    "yes": {
+      "transport": "MCP QRsite",
+      "tool": "orgobot_price_decide",
+      "answer": "yes",
+      "one_use_claim_before_network": true
+    },
+    "no": {
+      "state": "declined_local",
+      "local_card_only": true,
+      "before_client_factory": true,
+      "mcp_calls": false,
+      "decision_lookup": false,
+      "status_lookup": false,
+      "command_id": null,
+      "command_notification": false,
+      "telegram_action": "disable buttons only"
+    },
+    "silence_or_expiry": {
+      "convert_to_answer": false,
+      "command": false,
+      "mcp_calls_for_unanswered_card": false
+    },
+    "preserve": [
+      "authorization",
+      "exact source+SKU+marketplace+cabinet",
+      "one-use",
+      "uncertain",
+      "commands",
+      "states",
+      "receipts",
+      "correspondence"
+    ],
+    "prior_decide_no": "error, not an allowed refusal procedure; retain historical facts without replay",
+    "uncertain_retry": false,
+    "local_client_no_guard": "before initialize; external API yes/no schema unchanged",
+    "gateway_factory_required": "wire_price_live_v5",
+    "runtime_acceptance": "installed 2026-11-26; gateway PID2338256 wire_price_live_v5 approval_policy and SHA256/single_callback verified; notifier PID2345825 first SIGNAL_SCAN without sends; price-live/yes-only-acceptance-20261126.json; no new live user click"
+  },
+  "production_contact_rule": {
+    "agreement_day_stock_control": {
+      "version": "SIG002_AGREEMENT_DAY_STOCK_V1_20261120",
+      "local_time": "10:01",
+      "timezone": "Europe/Moscow",
+      "due_date": "agreed_date",
+      "tools": [
+        "stocks_1c",
+        "stock_1c_history"
+      ],
+      "blocks": {
+        "laser": 2,
+        "novok": 13,
+        "ultra": 13
+      },
+      "history_window": "agreed_date minus2 through agreed_date inclusive; missing dates never zero",
+      "freshness": "exact current-day stock row, updated after10MSK, age<=1800sec, future<=60sec",
+      "report_target": "-1002485321031/758",
+      "report": "agreed date/quantity, author/order/article, total1C quantity separately, gap/sufficient balance, freshness and prior-day observations",
+      "balance_proves_specific_batch_arrival": false,
+      "missing_null_stale_failed_is_zero": false,
+      "existing_today_future_confirmations": "separate control stage without replaying original requests/advice or past dates",
+      "audit": "same case/unified registry, immutable read snapshot and independent owner receipt; sending/uncertain never resend",
+      "llm": false,
+      "stock_or_price_writes": false
+    },
+    "two_day_reminder": {
+      "version": "SIG002_TWO_DAY_REMINDER_V1_20261120",
+      "trigger": "new complete positive production agreement after deployment, including agreed_date and positive_quantity",
+      "days_before_agreed_date": 2,
+      "local_time_default": "09:00",
+      "timezone": "Europe/Moscow",
+      "both_recipients_regardless_of_responder": true,
+      "dispatch": "separate identical private notices to both contacts of the relevant production route",
+      "reconfirmation_question": false,
+      "message": "Коллеги, привет! Напоминаю: по заказу № НОМЕР, артикул АРТИКУЛ — НАЗВАНИЕ, договорились о передаче ДД.ММ.ГГГГ, КОЛИЧЕСТВО шт. Осталось два дня.",
+      "correspondence_retention": "entire conversation, responder/date, original source/card/order, agreement date/quantity; recommendation completion does not remove agreement control",
+      "journal": "same case and unified registry; reminder_scheduled/sent/uncertain/missed/held; independent per-recipient receipts",
+      "safety": "no replays of sent/sending/uncertain; no late false two-day notice; conflict held; no historical backfill, no LLM, no price action or automatic penalty",
+      "runtime": "/home/hermes/.local/share/msp/sig002-production-live/reminders.py"
+    },
+    "version": "SIG002_PRODUCTION_CONTACT_V4_20261106",
+    "authority": "docs/signals/SIG002_PRODUCTION_CONTACT_RULE.md",
+    "mode": "production_new_signals_only",
+    "production_dispatch_enabled": true,
+    "activated_at": "2026-11-10T09:23:56+00:00",
+    "activation_cutoff_message_id": 2851,
+    "runtime_operations": "/home/hermes/.local/share/msp/sig002-production-live/OPERATIONS.md",
+    "owner_test_recipient": "639699477",
+    "trigger": "base recommendation would RAISE; reliable future positive batch after stock boundary",
+    "gap_calendar_days_min": 1,
+    "gap_calendar_days_max_inclusive": 10,
+    "window_rule": "SIG002_CONTACT_WINDOW_10D_V1_20261119",
+    "deadline": "original signal Moscow date + supplied N; inclusive",
+    "lm_ant_recipients": [
+      "@mvn_antlazer",
+      "@Nixonkos"
+    ],
+    "sewing_camouflage_recipients": [
+      "@lubov_artamonova1",
+      "@Kezim3000"
+    ],
+    "dispatch": "both_private_chats_immediately",
+    "escalation_after_seconds": null,
+    "reply_selection": "first_substantive_context_matched_private_message_from_either_contact",
+    "response_modes": [
+      "reply",
+      "chat"
+    ],
+    "chat_match_policy": "single_open_request_else_pending_clarification",
+    "capture_requires_model": false,
+    "background_ai_processing_enabled": true,
+    "background_ai_scope": "new_sig002_cases_and_their_production_responses_only",
+    "second_reply": "record without duplicate reports; substantive conflict -> CLARIFY and owner review",
+    "group_notice_template_status": "approved_for_production_by_owner",
+    "group_notice_dispatch_enabled": true,
+    "production_groups": {
+      "sewing_camouflage": {
+        "source_url": "https://t.me/c/2138996472/1/3350",
+        "chat_id": "-1002138996472",
+        "topic_from_link": "1",
+        "reference_message_id": "3350",
+        "mentions": [
+          "@lubov_artamonova1",
+          "@Kezim3000"
+        ],
+        "bot_delivery_verified": false
+      },
+      "lm_ant": {
+        "source_url": "https://t.me/c/2126220691/5/12078",
+        "chat_id": "-1002126220691",
+        "topic_from_link": "5",
+        "reference_message_id": "12078",
+        "mentions": [
+          "@mvn_antlazer",
+          "@Nixonkos"
+        ],
+        "bot_delivery_verified": false
+      }
+    },
+    "message_identifier": "internal_article, never marketplace SKU",
+    "ask_quantity": true,
+    "order_number_rule": {
+      "version": "SIG002_ORDER_NUMBER_V1_20261111",
+      "field": "order_number",
+      "metal_column": "J № заказа; not I № накладной",
+      "sewing_column": "G N заказа",
+      "required_in": [
+        "owner_card_active_order",
+        "each_private_production_request"
+      ],
+      "selection": "exact displayed or requested unfinished party; preserve number, date and quantity correspondence; list all requested orders, never completed or unrelated later orders",
+      "literal_text": true,
+      "missing_number": "explicitly report number missing in table; no invented fallback and no price decision change solely due to missing number",
+      "retroactive_resends": false
+    },
+    "positive_required_fields": [
+      "confirmed_date_from_reply_or_unambiguous_question",
+      "positive_quantity"
+    ],
+    "in_context_yes_confirms_requested_date": true,
+    "incomplete_positive_reply": "ask_only_missing_fields_as_reply_then_wait",
+    "clarification_reply_to": "exact_employee_response_message_id_in_same_private_chat",
+    "missing_fields_block_final_reports": true,
+    "accepted_reply_delay_calendar_days_inclusive": 1,
+    "accepted_reply_delay_scope": "confirmed_production_response_original_D_and_base_trigger_unchanged",
+    "positive_reply": "explicitly confirmed delivery on/before original deadline plus one calendar day inclusive, with positive quantity known -> NO_RAISE",
+    "negative_reply": "explicit refusal without acceptable alternative OR complete confirmed offer later than original deadline plus one calendar day -> original RAISE recommendation",
+    "silence_or_unclear": "waiting or clarify, not refusal",
+    "reply_match": "pinned sender + same private chat; native reply to own bot OR unambiguous open-question context for ordinary chat text; ambiguous/unmatched text retained pending clarification",
+    "final_report_gate": "after production response is matched and interpreted in either input mode; any promised delivery date and quantity must be complete, targeted clarifications answered; no premature final owner card or group notice",
+    "final_report_chat_id": "-1002485321031",
+    "final_report_thread_id": "758",
+    "final_report_format": "SIG002_MESSAGE_FORMAT_V1_20261110: signal title, product, internal article, marketplace SKU, source link, N and original D, readable contextual production catalog, active order, actual contact or no contact reason, response only if requested, decision and short reason; no completed orders or technical diagnostics; accepted D+1 explicit; raising only after owner confirmation",
+    "final_report_authority": "docs/signals/SIG002_MESSAGE_FORMAT.md",
+    "final_report_once": true,
+    "owner_test_final_destination": "639699477 only; no working group test without separate authorization",
+    "restart_or_duplicate": "never resend either successful or uncertain private request, owner card or group notice; one case for both contacts; duplicate/edit of the same source never re-arms a case",
+    "new_source_cycle": {
+      "version": "SIG002_NEW_SIGNAL_CYCLE_V1_20261119",
+      "source_date_from_inclusive": "2026-11-19T21:00:00Z",
+      "moscow_start": "20.11.2026 00:00 МСК",
+      "identity": "source message_id + exact SKU/marketplace/store; new source -> fresh complete cycle even with same product/boundary/batch",
+      "past_results_do_not_suppress_new_source": true,
+      "same_source_edit_or_read_replays": false,
+      "historical_backfill": false,
+      "today_frame_2931": "do not launch on 19.11.2026",
+      "preserve": "history, receipts, sending/uncertain and explicit price authorization"
+    },
+    "autonomous_price_mutations": false
+  },
+  "authority": "docs/signals/SIG002_PRODUCTION_DECISION.md#6",
+  "scope": "SIG-002 read-only recommendation; implementation apps/msp_signal_notify/production_advice.py; no autonomous price mutations",
+  "missing_telegram_date_sufficient": false,
+  "autonomous_price_mutations": false,
+  "coverage_days": "N supplied by each signal card; do not recalculate demand or stock",
+  "boundary": "signal_date_Europe/Moscow + N calendar days",
+  "sku_mapping": {
+    "table": "product_listing",
+    "key": [
+      "marketplace",
+      "store",
+      "marketplace_sku"
+    ],
+    "target": "internal_article",
+    "require_unambiguous": true,
+    "no_name_or_fuzzy_matching": true
+  },
+  "order_filter": {
+    "requester": "МП",
+    "is_current": 1,
+    "exclude_requesters": [
+      "РП",
+      "ОРК"
+    ],
+    "read_all_matches": true
+  },
+  "catalogs": {
+    "production_sewing_order": {
+      "catalog": "ГЗП Маскировка | Швейка",
+      "tab": "ГЗП МП/ОРК 25",
+      "gid": "666345199",
+      "columns": {
+        "requester": "A Заказчик",
+        "internal_article": "B Артикул",
+        "requested_qty": "D Кол-во",
+        "delivered_qty": "E Отдали Факт",
+        "desired_date": "H Желаемый срок",
+        "confirmed_date": "I Подтвержденный срок",
+        "comment": "J Комментарий для внеплановых договоренностей"
+      }
+    },
+    "production_metal_order": {
+      "catalog": "МП Загрузка производства АНТ и ЛМ",
+      "tab": "Загрузка ЛМ/АНТ",
+      "gid": "1990590773",
+      "sites": [
+        "ЛМ",
+        "АНТ"
+      ],
+      "columns": {
+        "requester": "A А",
+        "production_site": "B Производство",
+        "internal_article": "C Артикул",
+        "requested_qty": "E Кол-во",
+        "delivered_qty": "F Приняли Факт",
+        "unreliable_remainder": "G Осталось",
+        "desired_date": "K Желаемый срок",
+        "comment": "L Комментарий",
+        "confirmed_date": "M Подтвержденный срок"
+      }
+    },
+    "production_wood_order": {
+      "catalog": "МП Загрузка производства ИП Таранов, ИП Шалаев",
+      "spreadsheet_id": "1eeY3q1XpOG_OfimJRVmja3TLQzAwypaI_GaCqjUt0lw",
+      "tab": "Загрузка ",
+      "gid": "0",
+      "table": "production_wood_order",
+      "view": "v_production_wood",
+      "columns": {
+        "requester": "A Кто заказчик",
+        "production_site": "B Производство",
+        "internal_article": "C Артикул",
+        "product_name": "D Название товара",
+        "requested_qty": "E Кол-во",
+        "raw_only_cost_sum": "F сумма себестоимости",
+        "delivered_qty": "G Приняли Факт",
+        "reference_only_remainder": "H Осталось",
+        "placed_date": "I Дата размещения заказа",
+        "confirmed_date": "J Подтвержденный срок",
+        "comment": "K Комментарий ",
+        "instructions_raw": "L Инструкция к таблице",
+        "extra_raw": "M:X"
+      },
+      "absent_fields": [
+        "order_number",
+        "invoice_number",
+        "desired_at",
+        "responsible"
+      ],
+      "remaining_qty": "max(E-G,0); empty G=0 for calculation, retain raw; negative H retained",
+      "meaningful_order_columns": [
+        "B",
+        "C",
+        "D",
+        "E",
+        "I",
+        "J",
+        "K"
+      ],
+      "template": "requester МП + G/H zeros alone is not an order",
+      "missing_article_business_row": "retain separately with quality issue and physical source coordinates; do not infer article",
+      "requester_for_sig002": "МП",
+      "raw_preservation": "all A:X including F/H/L/M:X; preserve exact source row and article slash/suffixes",
+      "source_contract": "docs/data-sources/PRODUCTION_WOOD_SOURCE_CONTRACT.md",
+      "contact_route": "wood_table_only; owner 2026-12-02: no contacts yet; apply base three-catalog advice without private messages/contact hold; never substitute other routes",
+      "status": "SCHEMA_VERIFIED_PREPARED_RUNTIME_ACCEPTANCE_SEPARATE"
+    }
+  },
+  "empty_delivered_qty": 0,
+  "missing_requested_qty": "clarify affected confirmed-date row; a party without a confirmed date is excluded regardless of quantity",
+  "remaining_qty": "max(requested_qty - delivered_qty, 0)",
+  "comments": {
+    "cancelled": "exclude future delivery",
+    "confirmed_reschedule": "use verified revised date",
+    "partial_batches": "evaluate each undelivered batch separately",
+    "manufacturer_defect": "does not reduce delivered fact",
+    "completed_order": "does not create future batches"
+  },
+  "dates": {
+    "confirmed_only": true,
+    "desired_is_not_confirmed": true,
+    "unconfirmed_party_rule": "SIG002_UNCONFIRMED_PARTY_V1_20261119",
+    "missing_confirmed_date": "exclude party from expected arrivals, never UNKNOWN solely for blank date, never request or wait solely for this party; dated verified comment may confirm a date; retain order evidence",
+    "past_or_ambiguous_unfinished": "clarify materially overdue confirmed date or conflicting/invalid populated date; not a missing confirmation"
+  },
+  "decisions": {
+    "NO_RAISE": "positive unfinished batch with reliable future date on/before boundary OR authorized clearance/discontinuation exception",
+    "RAISE": "all reliable future batches after boundary or no confirmed-date parties in checked current catalogs, including orders with no confirmed date; unconfirmed parties are ignored and cannot hold the decision; contact window 1-10 days applies only to a confirmed party; recommendation only",
+    "CLARIFY": "missing SKU/N, ambiguous mapping, unavailable/stale source, or unresolved material quantity/comment/conflicting populated date of a confirmed party; NOT solely missing confirmation/date or unrelated missing-article rows"
+  },
+  "freshness_source": "production_import_run",
+  "automatic_freshness_guard": "each of all three production sources last success/partial finished on evaluation Moscow date, no subsequent failed run; missing/unavailable/stale wood is UNKNOWN, never no orders; conservative daily snapshot, not completeness guarantee",
+  "automatic_absence_guard": "no active order after checking fresh current catalogs -> RAISE without additional confirmation; warnings about other missing-article rows do not block the decision for this checked product; actual source failure, stale data or unresolved product mapping still require CLARIFY",
+  "automatic_comment_guard": "unresolved comment or partial arrangement goes to semantic review, never guessed",
+  "delayed_review": "boundary stays signal_date + N; an unreceived party already past evaluation date is not a future arrival",
+  "no_ozon_fbo_logistics_recalculation": true,
+  "ozon_model": "daily FBS from own warehouse",
+  "additional_fbs_confirmation": "authorized current 1C via QRsite only",
+  "readonly_database": "/opt/mcp/data/msp/msp_data.sqlite3",
+  "required_catalogs": [
+    "production_sewing_order",
+    "production_metal_order",
+    "production_wood_order"
+  ],
+  "catalog_source_rule": "MSP_PRODUCTION_THREE_CATALOGS_V1_20261202",
+  "wood_unknown_contact_guard": "wood_table_only; owner 2026-12-02: no contacts yet; apply base three-catalog advice without private messages/contact hold; never substitute other routes",
+  "wood_runtime_acceptance": "/home/hermes/workspace/msp-wood-production-20261202/acceptance.json (expected evidence path; existence/success not implied)"
+}

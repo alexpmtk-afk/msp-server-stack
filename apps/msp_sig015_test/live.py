@@ -454,9 +454,22 @@ class LiveWorker(base.Worker):
         e=evidence
         if e.get('daily_reuse'):
             proof=e['daily_reuse'];at=base.stamp(proof['morning_source_at']).astimezone(ZoneInfo('Europe/Moscow'))
-            return proof['detail']+'\nИспользован результат утреннего сигнала от '+at.strftime('%d.%m.%Y в %H:%M')+' МСК; повторная проверка не выполнялась.'
+            text=proof['detail']
+            if e.get('message_format') in ('SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V1_20261130','SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V2_20261130'):
+                original=dict(e);original.pop('daily_reuse')
+                text=self.detail(item,original)
+            return text+'\nИспользован результат утреннего сигнала от '+at.strftime('%d.%m.%Y в %H:%M')+' МСК; повторная проверка не выполнялась.'
         if e.get('message_format') in ('SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V1_20261130','SIG015_SHARED_FBS_DISTRIBUTION_BALANCE_V2_20261130'):
-            text=e['final_action']
+            cat=e.get('catalog',{});positions=e.get('original_positions') or [{}]
+            name=cat.get('product_name') or positions[0].get('name') or ''
+            article=cat.get('internal_article')
+            if article:
+                subject=' · '.join(v for v in (name,article) if v)
+            else:
+                market={'wb':'Wildberries','oz':'Ozon'}.get(item['marketplace'],item['marketplace'] or '?')
+                store={'ultra':'ИП Дмитриева (ULTRA)','laser':'Лазер-мастер','novok':'ИП Новокшенов'}.get(item['store'],item['store'] or '?')
+                subject=' · '.join(v for v in (name,market,store,item['sku'] or 'SKU не установлен') if v)
+            text=subject+'\n'+e['final_action']
             if e.get('google_journal',{}).get('state')!='confirmed':text+='\nЗапись в журнал не подтверждена.'
             return text
         # Persisted final outcome must not be reclassified as the old pre-action case.
@@ -502,7 +515,7 @@ class LiveWorker(base.Worker):
         except ImportError:from distribution_balance import MESSAGE
         seen=set();filtered=[]
         for text in blocks:
-            if text.startswith(MESSAGE):
+            if MESSAGE in text.splitlines():
                 if text in seen:continue
                 seen.add(text)
             filtered.append(text)

@@ -175,6 +175,8 @@ additional_catalogs:
     daily_schedule: not_yet_requested
     semantics: production_metal.yaml
 semantics_files:
+  - sig002_decision.yaml
+  - production_wood.json
   - production_sewing.yaml
   - production_metal.yaml
   - product_catalog.yaml
@@ -184,3 +186,17 @@ semantics_files:
   - price_history.yaml
   - product_cost.yaml
 constraints: ASCII_numeric_SKU; no_operational_metrics_in_product_catalog; no_automatic_history_deletion
+
+production_catalogs:
+  rule: MSP_PRODUCTION_THREE_CATALOGS_V1_20261202
+  database: /opt/mcp/data/msp/msp_data.sqlite3
+  required_for_sig002: [production_sewing_order, production_metal_order, production_wood_order]
+  views: [v_production_sewing, v_production_metal, v_production_wood]
+  import_history: production_import_run
+  revision_history: production_row_revision
+  quality_history: production_data_issue
+  source_guide: docs/data-sources/PRODUCTION_CATALOGS.md
+  wood_contract: docs/data-sources/PRODUCTION_WOOD_SOURCE_CONTRACT.md
+  wood_semantics: production_wood.json
+  unknown_or_stale_source: UNKNOWN_not_no_orders
+  runtime_installation: verify_expected_acceptance_separately_not_implied_by_registry

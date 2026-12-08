@@ -1,0 +1,5 @@
+--- a/review-complaints/worker.py
++++ b/review-complaints/worker.py
+@@ -265 +265 @@
+-    return ('Стас, привет.\nЗа вчера '+phrase+'.\n\nПосмотреть новые рекламации: '
++    return ('Привет!\nЗа вчера '+phrase+'.\n\nПосмотреть новые рекламации: '

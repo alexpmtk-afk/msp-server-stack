@@ -1,0 +1,9 @@
+def group_summary(added):
+    if type(added) is not int or added<=0:raise Hold('GROUP_COUNT_NOT_POSITIVE')
+    ending=added%100
+    if not 11<=ending<=14 and added%10==1:phrase='поступила '+str(added)+' рекламация'
+    elif not 11<=ending<=14 and added%10 in (2,3,4):phrase='поступило '+str(added)+' рекламации'
+    else:phrase='поступило '+str(added)+' рекламаций'
+    return ('Стас, привет.\nЗа вчера '+phrase+'.\n\nПосмотреть новые рекламации: '
+        'https://example.invalid/reclamations'
+        '\n\n@Mp_manger1')

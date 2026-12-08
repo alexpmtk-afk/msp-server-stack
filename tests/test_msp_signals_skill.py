@@ -77,6 +77,11 @@ class SignalSkillContractTests(unittest.TestCase):
         self.assertIn('не менять цены, остатки, кампании и размеры',skill)
         self.assertIn('не отменяет отдельно разрешённую процедуру SIG015 по её точному канону',skill)
         self.assertIn('SIG015_LIVE_AUTOMATION_V1_20261120',skill)
+        self.assertIn('Для рекламыSIG021/022 действует отдельное разрешение30.11.2026',skill)
+        self.assertIn('Цены/остатки/размеры в рекламном маршруте не менять',skill)
+        self.assertIn('только paused',skill)
+        self.assertIn('отключена временно',skill)
+
         self.assertIn('Не отправляй повторные уведомления',skill)
 
     def test_installer_does_not_restart_services_or_read_secrets(self):

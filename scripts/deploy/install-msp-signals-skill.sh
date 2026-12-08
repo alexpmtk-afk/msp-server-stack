@@ -25,7 +25,8 @@ STOCK="$ROOT/docs/signals/stock-shortage.md"
 for stem in PERSISTENT_READ_TRANSPORT READ_THROUGHPUT INITIAL_READ_REUSE COMPANY_READ_REUSE; do
   [[ -r "$ROOT/docs/signals/SIG015_$stem.md" ]] || { echo 'STOP: missing SIG015 read-optimization guide'; exit 1; }
 done
-for f in "$SKILL" "$RULES" "$SIM" "$STOCK" "$SCRIPTS/check_sig015_release.py" "$ROOT/docs/signals/SIG015_DAILY_RESULT_REUSE.md" "$ROOT/docs/signals/SIG015_SHARED_FBS_BALANCE.md" "$ROOT/docs/signals/SIG015_ZERO_STOCK_CARDS.md"; do
+ADS="$ROOT/apps/hermes/msp_signals_skill/references/advertising-campaign-pause.md"
+for f in "$SKILL" "$RULES" "$SIM" "$STOCK" "$ADS" "$SCRIPTS/check_sig015_release.py" "$ROOT/docs/signals/SIG015_DAILY_RESULT_REUSE.md" "$ROOT/docs/signals/SIG015_SHARED_FBS_BALANCE.md" "$ROOT/docs/signals/SIG015_ZERO_STOCK_CARDS.md"; do
   [[ -f "$f" && -r "$f" ]] || { echo 'STOP: missing skill/reference source'; exit 1; }
 done
 python3 - "$SKILL" "$RULES" "$SIM" "$REFS" <<'PY'
@@ -55,6 +56,7 @@ cp -R "$REFS" "$TEMP/references"
 install -m 0644 "$STOCK" "$TEMP/references/stock-shortage.md"
 install -d "$TEMP/scripts"
 install -m 0644 "$SCRIPTS"/*.py "$TEMP/scripts/"
+install -m 0644 "$ADS" "$TEMP/references/advertising-campaign-pause.md"
 COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
 python3 - "$TEMP/references/deployment.json" "$COMMIT" <<'PY'
 import datetime,hashlib,json,pathlib,sys
