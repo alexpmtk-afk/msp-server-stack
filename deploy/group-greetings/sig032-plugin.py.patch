@@ -1,0 +1,8 @@
+--- a/.hermes/plugins/msp-sig032-manager/__init__.py
++++ b/.hermes/plugins/msp-sig032-manager/__init__.py
+@@ -14 +14 @@
+-def wire_sig032_manager_polling_v1(application,adapter):
++def wire_sig032_manager_nameless_greeting_v1(application,adapter):
+@@ -58 +58 @@
+-def register(ctx):ctx.register_platform_handler('telegram',wire_sig032_manager_polling_v1)
++def register(ctx):ctx.register_platform_handler('telegram',wire_sig032_manager_nameless_greeting_v1)

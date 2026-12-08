@@ -1,0 +1,24 @@
+def dimensions_text(offers,prompt=False,known=None):
+    intro=('Ответь на это сообщение фактическими данными каждого артикула.' if prompt else 'Алина, привет! По этим артикулам пришёл сигнал о расхождении размеров или веса, внеси, пожалуйста, данные:')
+    known=known or {}
+    blocks='\n\n'.join('Артикул: '+a+'\n'+'\n'.join(dimensions.LABELS[k].capitalize()+': '+(str(known[a][k])+' ' if k in known.get(a,{}) else '')+('г' if k=='weight_g' else 'см') for k in FIELDS) for a in offers)
+    return (intro+'\n\n'
+            +('Размеры товара в упаковке — в сантиметрах, вес в упаковке — в граммах.\n'
+              'Обновление — во всех связанных карточках WB и Ozon, без второго подтверждения.\n\n' if prompt else
+              'Размеры в упаковке в сантиметрах, вес в упаковке в граммах.\n\n')
+            +blocks+('\n\nВсе параметры выше сохранены. Подтверди «да» либо пришли полный исправленный блок.' if offers and all(all(k in known.get(a,{}) for k in FIELDS) for a in offers) else '')+'\n\n@Alinashest97')
+
+def _support_form(self,c,case,control,kind,sid,cycle=None):
+        token=digest([kind,control['id'],case['token'] if kind=='support_plan' else cycle])[:24]
+        if c.execute('SELECT 1 FROM sig032_forms WHERE token=?',(token,)).fetchone():return token
+        market='Ozon' if control['marketplace']=='oz' else 'WB'
+        name=self.cabinet_names.get(str(control['cabinet'])) or ('название не установлено, ID '+str(control['cabinet']) if control['cabinet'] else 'кабинет не указан')
+        label=control['offer']+', '+market+', '+name
+        body=('Алина, какие действия планируешь по '+label+'? Обратишься в поддержку или есть другая информация/другие меры?'
+              if kind=='support_plan' else 'Алина, какая сейчас ситуация с обращением по '+label+'?\n'+self.support._comment(control))
+        payload={'articles':[case['offer']],'support_id':control['id'],'question':body,'scope':'support_only'}
+        c.execute("INSERT INTO sig032_forms VALUES(?,?,?,?, 'card_queued',NULL,NULL,NULL,NULL,?,?,NULL,?)",
+                  (token,kind,js([case['token']]),js(payload),sid,cycle,self.clock()))
+        args={'chat_id':GROUP,'text':body+'\n\n@Alinashest97','reply_markup':js({'inline_keyboard':[[{'text':'Ответить','callback_data':'sig032mgr:'+token}]]})}
+        self._queue(c,'card:'+token,'card',args,form=token,sid=sid)
+        return token

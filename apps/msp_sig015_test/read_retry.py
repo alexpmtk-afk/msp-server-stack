@@ -5,8 +5,10 @@ import json
 from datetime import timedelta
 try:
     from . import worker as base
+    from . import msp_diag as diagnostics
 except ImportError:
     import worker as base
+    import msp_diag as diagnostics
 GROUPS={'marketplaces_stock_get':'fbs','marketplaces_stock_fbo_get':'fbo','stocks_1c':'company'}
 RULE='SIG015_STOCK_READ_RETRY_5X120_V1_20261123'
 LIMIT=5
@@ -52,11 +54,29 @@ def measure(worker,item,source,obj):
         state['inflight']=False
         state['next_at']=(base.stamp(worker.clock())+timedelta(seconds=DELAY)).isoformat()
         worker.save(item,obj,'reading');return None
-    original=worker.mcp;used=set();used_warehouses=set()
+    original=worker.mcp;used=set();used_warehouses=set();scopes={}
+    def observe(response):
+        scope=response.get('qrsite_scope') if isinstance(response,dict) else None
+        if isinstance(scope,dict):scopes[base.js(scope)]=scope
+        return response
     def read(name,args):
         if name not in GROUPS:raise ValueError('Stock retry accepts readonly stock methods only')
         key=base.js([name,args]);group=GROUPS[name]
-        if key in state['cache']:return json.loads(base.js(state['cache'][key]))
+        if key in state['cache']:return observe(json.loads(base.js(state['cache'][key])))
+        if (name=='stocks_1c' and worker.settings.get('company_read_reuse') is True
+            and state['attempts'].get('company',0)==0 and len(scopes)==1):
+            try:
+                try:from .company_read_reuse import lookup
+                except ImportError:from company_read_reuse import lookup
+                borrowed=lookup(worker,item,source,args,next(iter(scopes.values())))
+            except Exception as exc:
+                diagnostics.record_error('sig015','company_read_reuse_lookup',exc,dict(signal_id=source['id']))
+                borrowed=None
+            if borrowed:
+                state.setdefault('reused',{})['company']=borrowed['proof']
+                state['cache'][key]=json.loads(base.js(borrowed['data']))
+                worker.save(item,obj,'reading')
+                return observe(borrowed['data'])
         if group not in used:
             if state['attempts'].get(group,0)>=LIMIT:raise RuntimeError('Stock read attempt limit reached')
             used.add(group);state['attempts'][group]=state['attempts'].get(group,0)+1
@@ -70,11 +90,15 @@ def measure(worker,item,source,obj):
             worker.save(item,obj,'reading')
         response=original(name,args)
         state['cache'][key]=json.loads(base.js(response))
-        return response
+        return observe(response)
     try:
         worker.mcp=read;e=worker.inspect(item,source)
     finally:worker.mcp=original
     state['inflight']=False
+    company_proof=state.get('reused',{}).get('company')
+    if company_proof and 'company' in e.get('actual',{}):
+        e['actual']['company']['read_at']=company_proof['observed_at']
+        e['company_read_reuse']=json.loads(base.js(company_proof))
     # Freeze the already observed numeric quantity, with original observation time.
     for key,value in e.get('actual',{}).items():
         if key in state['confirmed'] and not (key=='fbs' and 'fbs' in used):

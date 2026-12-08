@@ -1,0 +1,15 @@
+[Unit]
+Description=Owner-only socket for fixed read-only WB advertising requests
+
+[Socket]
+ListenStream=/run/msp-wb-advertising-reader.sock
+SocketUser=hermes
+SocketGroup=hermes
+SocketMode=0600
+Accept=no
+Backlog=8
+RemoveOnStop=true
+Service=msp-wb-advertising-reader.service
+
+[Install]
+WantedBy=sockets.target

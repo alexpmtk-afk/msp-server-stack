@@ -1,0 +1,32 @@
+--- a/runner.py
++++ b/runner.py
+@@ -21,0 +22,4 @@
++
++def verify_negative_costs(rows,report_date,source_id):
++ import cost_returns
++ return cost_returns.collect(rows,report_date,source_id)
+@@ -183 +187 @@
+-   png=cost_guard.render_notice(expected,root/'images'/(expected+'_cost_unavailable.png'))
++   png=cost_guard.render_notice(expected,root/'images'/(expected+'_cost_unavailable.png'),reason=gate.get('reason'))
+@@ -205,0 +210 @@
++             else 'Отрицательная себестоимость пока не подтверждена цепочкой продаж и возвратов.' if reason=='negative_cost_unverified'
+@@ -246 +251,12 @@
+-   invalid=cost_guard.invalid_cost_cells(rows)
++   evidence={}
++   from decimal import Decimal
++   for value in record['values'].values():
++    try:is_negative=Decimal(''.join(str(value).split()).replace(',','.'))<0
++    except Exception:is_negative=False
++    if is_negative:
++     try:evidence=verify_negative_costs(rows,expected,getattr(daily,'SHEET_ID',None))
++     except Exception as exc:record['negative_cost_error_class']=type(exc).__name__
++     record['negative_cost_evidence']=evidence
++     break
++   invalid=cost_guard.invalid_cost_cells(rows,negative_evidence=evidence,report_date=expected,source_id=getattr(daily,'SHEET_ID',None))
++   if invalid and ('negative_cost_evidence' in record):cost_reason='negative_cost_unverified'
+@@ -247,0 +264,2 @@
++   for cell,entry in evidence.get('cells',{}).items():
++    if cell in fingerprint:fingerprint[cell]+='|'+str(Decimal(entry['raw']).quantize(Decimal('0.000001')))
+@@ -254 +272 @@
+-   record.update(invalid_cells=invalid,status='CHANGING' if cost_reason else 'WAITING' if invalid else 'READY')
++   record.update(invalid_cells=invalid,status='CHANGING' if cost_reason=='cost_values_changed_during_report' else 'WAITING' if invalid else 'READY')

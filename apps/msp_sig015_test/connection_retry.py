@@ -15,7 +15,7 @@ except ImportError:
 TITLE='Сигнал: Карточки с обнуленными остатками'
 RULE='SIG015_MCP_FAILURE_5X120_COMPACT_V1_20261130'
 LIMIT=5;DELAY=120
-READS={'marketplaces_stock_get','marketplaces_stock_fbo_get','stocks_1c','marketplaces_stock_job_status'}
+READS={'marketplaces_stock_get','marketplaces_stock_fbo_get','stocks_1c','marketplaces_stock_job_status','marketplaces_dimensions_preview'}
 class Interrupted(BaseException):
  """Private control flow: stop before per-item generic exception fallbacks."""
 
@@ -59,11 +59,18 @@ def failed(w,source,tool,args,exc,started,*,probing=False):
 
 def compact(w,source):
  row=get(w,source['id'])
+ try:from . import partial_batches as batches
+ except ImportError:import partial_batches as batches
+ staged=batches.exists(w.db,source['id'])
  if w.db.execute('SELECT 1 FROM sig015_test_outbox WHERE signal_id=?',(source['id'],)).fetchone():return
  checked=base.stamp(row['last_at']).astimezone(base.ZoneInfo('Europe/Moscow')).strftime('%d.%m.%Y %H:%M МСК.')
  body=TITLE+'\n\nНе удалось связаться с MCP QRsite после 5 проверок: '+row['reason']+'.\nПроверка: '+checked
  for raw in w.db.execute("SELECT * FROM sig015_test_items WHERE signal_id=? AND state='pending'",(source['id'],)).fetchall():
-  item=dict(raw);obj=w.load_operation(item['item_key']) or {};e=json.loads(base.js(obj.get('before') or dict(actual={},raw={},facts=[],errors={})))
+  item=dict(raw);obj=w.load_operation(item['item_key']) or {}
+  if staged and obj.get('state') in ('awaiting_human','waiting_clarification'):
+   decision=w.db.execute('SELECT answer FROM sig015_exception_decisions WHERE item_key=?',(item['item_key'],)).fetchone()
+   if not decision or decision['answer'] is None:continue
+  e=json.loads(base.js(obj.get('before') or dict(actual={},raw={},facts=[],errors={})))
   e.update(result='mcp_unavailable',outcome_status='unknown' if obj.get('request_key') else 'failed',final_action=body,mcp_failure=dict(rule=RULE,attempts=5,reason=row['reason']))
   e.setdefault('actual',{});e.setdefault('errors',{})['mcp_connection']=row['reason']
   # Keep known numbers and unknown write guards. No Google/stock mutation here.
@@ -72,15 +79,33 @@ def compact(w,source):
   w.db.execute("UPDATE sig015_test_items SET state='done',projected=1,evidence_json=?,completed_at=? WHERE item_key=?",(base.js(e),row['last_at'],item['item_key']))
   if obj and not obj.get('request_key'):
    obj['final']=e;w.save(item,obj,'finished')
+ if staged:
+  w.db.commit()
+  batches.plan(w,source,failure_text=body)
+  return
  for dest in ('owner','discussion'):
   key=f"sig015-test:{source['id']}:{dest}:1"
   w.db.execute("INSERT OR IGNORE INTO sig015_test_outbox(outbox_key,signal_id,destination,part,text,state) VALUES(?,?,?,1,?,'pending')",(key,source['id'],dest,body))
  w.registry.event(w.db,key='sig015-mcp-exhausted:'+str(source['id']),kind='sig015_mcp_failure_exhausted',payload=dict(attempts=5,text=body),sid=source['id'],at=row['last_at']);w.db.commit()
 
+def deliver_results(w,source):
+ try:from . import partial_batches as batches
+ except ImportError:import partial_batches as batches
+ if batches.exists(w.db,source['id']):batches.deliver(w,source)
+ else:w.deliver(source)
+
 def due_probe(w,source,original):
  row=get(w,source['id'])
  if not row or row['state']=='ready':return True
- if row['state']=='exhausted':compact(w,source);w.deliver(source);return False
+ if row['state']=='exhausted':
+  try:from . import partial_batches as batches
+  except ImportError:import partial_batches as batches
+  answered=batches.exists(w.db,source['id']) and w.db.execute("""SELECT 1 FROM sig015_exception_decisions d
+   JOIN sig015_test_items i USING(item_key) WHERE i.signal_id=? AND i.state='pending' AND d.state='decided' """,(source['id'],)).fetchone()
+  if answered:
+   w.db.execute("UPDATE sig015_mcp_gate SET state='ready',next_at=NULL WHERE signal_id=?",(source['id'],));w.db.commit()
+   return True
+  compact(w,source);deliver_results(w,source);return False
  if row['next_at'] and base.stamp(w.clock())<base.stamp(row['next_at']):return False
  number=row['attempt'] if row['state']=='inflight' else row['attempt']+1;started=w.clock()
  w.db.execute('INSERT OR IGNORE INTO sig015_mcp_gate_history VALUES(?,?,?,?,NULL,NULL,NULL)',(source['id'],row['episode'],number,started))
@@ -90,7 +115,7 @@ def due_probe(w,source,original):
   with diagnostics.span('sig015','connection_retry',dict(signal_id=source['id'],attempt=number,tool=row['tool'])):value=original(row['tool'],args)
  except Exception as exc:
   failed(w,source,row['tool'],args,exc,started,probing=True)
-  if get(w,source['id'])['state']=='exhausted':compact(w,source);w.deliver(source)
+  if get(w,source['id'])['state']=='exhausted':compact(w,source);deliver_results(w,source)
   return False
  at=w.clock();w.db.execute("UPDATE sig015_mcp_gate SET state='ready',last_at=?,next_at=NULL WHERE signal_id=?",(at,source['id']))
  w.db.execute("UPDATE sig015_mcp_gate_history SET completed_at=?,outcome='success' WHERE signal_id=? AND episode=? AND attempt=?",(at,source['id'],row['episode'],number));w.db.commit()
