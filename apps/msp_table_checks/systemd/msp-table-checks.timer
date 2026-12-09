@@ -1,0 +1,12 @@
+[Unit]
+Description=Table metric presence checks every day at 08:30 Moscow
+
+[Timer]
+OnCalendar=*-*-* 08:30:00 Europe/Moscow
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=msp-table-checks.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "rule": "MSP_TABLE_METRIC_PRESENCE_V1",
+  "schedule": {
+    "time": "08:30",
+    "timezone": "Europe/Moscow",
+    "weekends": true
+  },
+  "source_tab": "product_price",
+  "group_columns": [
+    "id_market",
+    "id_shop"
+  ],
+  "marketplaces": [
+    "wb",
+    "oz"
+  ],
+  "shops": [
+    "ultra",
+    "laser",
+    "novok"
+  ],
+  "metrics": [
+    {
+      "field": "price",
+      "label": "Цены",
+      "minimum_positive_values": 2
+    },
+    {
+      "field": "price_disc_min",
+      "label": "Минимальные цены",
+      "minimum_positive_values": 2
+    }
+  ],
+  "check_every_row": false,
+  "success_notification": false,
+  "problem_notification": "Проверка таблиц; only failed groups/metrics; Кабинет МП",
+  "read_failure": "UNKNOWN; не проверены, not zero",
+  "private_registry": "/home/hermes/.local/share/msp/table-checks/release/registry.json",
+  "writes_to_source": false,
+  "background_model_calls": false,
+  "reference": "docs/communication/TABLE_METRIC_CHECKS.md"
+}

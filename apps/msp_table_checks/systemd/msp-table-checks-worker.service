@@ -1,0 +1,18 @@
+[Unit]
+Description=Read-only table metrics; problems only, no LLM
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /home/hermes/.local/share/msp/table-checks/release/runtime.py run
+WorkingDirectory=/home/hermes/.local/share/msp/table-checks/release
+Environment=TMPDIR=/home/hermes/.local/share/msp/table-checks/tmp
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/hermes/.local/share/msp/table-checks
+RestrictSUIDSGID=true
+TimeoutStartSec=8min
+MemoryMax=384M
+Restart=no

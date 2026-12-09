@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "rule": "MSP_TABLE_METRIC_PRESENCE_V1",
+  "state_root": "/home/hermes/.local/share/msp/table-checks",
+  "review_root": "/home/hermes/.local/share/msp/review-complaints",
+  "payload_sha256": {
+    "apps/hermes/msp_table_checks_skill/SKILL.md": "916aedf17be25040ae2efc4b29657a66c955c4b28b6c19bfdc7dce37a4819466",
+    "apps/msp_table_checks/README.md": "45db17afda5ebf154d30475233cdaf7e5680f7ad56ee1b2a9eccbc6ee6fa7411",
+    "apps/msp_table_checks/checks.py": "b2f38940ab5d05086bb86be38c0c4a23df2f16db8a4c8a0c84f2c2a75f433699",
+    "apps/msp_table_checks/dispatch.py": "61df484396604238b4800bac317de4fb64eada004a168cbde153841ad208f4aa",
+    "apps/msp_table_checks/install.py": "c4e4cdd9ac93bdc45367f6e2b8e2b3eccaa4f06414493362432c34fa67aed286",
+    "apps/msp_table_checks/integrations.example.json": "1d5b7306ed90bd9b8248fef0cda9c5f571cd6346c14e3b5b89b95c5e4ff36b02",
+    "apps/msp_table_checks/registry.example.json": "5b37a1be6173a804c9e61978ad274bb55b830a6bb400060647f3337a86fd26d6",
+    "apps/msp_table_checks/runtime.py": "4f20f429d7b411bcb1106acb59762b75721ceca3c9063cf4acc0ec756eee53a4",
+    "apps/msp_table_checks/systemd/msp-reviews-complaints.timer": "369652ea0ed9d9911df15e881d482591bf12d8e0abba6aa73d4199b066f3462c",
+    "apps/msp_table_checks/systemd/msp-table-checks-worker.service": "c60fac92a9a4a88b05b96d66a452fa6b307b20ed9e82009d55dfa52916b4f85b",
+    "apps/msp_table_checks/systemd/msp-table-checks.service": "e5e13c6ca4a71e27d6526b36e42ffa90f9ad609e1a37c1fe8acac0da6a87330d",
+    "apps/msp_table_checks/systemd/msp-table-checks.timer": "8db5fe79969c1c3fd62caad9020706a628dfd3cb7f2b40a7adbd104d3a78a6e1",
+    "apps/msp_table_checks/tests/test_presence.py": "fe5d370a0a1d2991184ecd45a08622904563b0208c1a6dc4571ad4235e06d4ec",
+    "apps/msp_table_checks/tests/test_release.py": "1f414ca1cb7e16b1517ae4e93fb11c5958ff2f265e6e478aeba07a4c70246c35",
+    "apps/msp_table_checks/tests/test_runtime.py": "c2ebfd655be2cccb46ace51a2394c549d5574f7c3248691d45722a65fcb41a84",
+    "apps/msp_table_checks/verify_installed.py": "c597537a1bddc85cf0c63ad02fed8015dc60ff8ae5a64b8575ca904f1f4c34ed",
+    "config/msp-data/semantics/reviews_schedule_20261209.json": "b9e7032ee01a0b68c8a7345c00cc54136befd25f9079d2fd9dd488878af9ec1d",
+    "config/msp-data/semantics/table_metric_checks.json": "87cb398b7426f04ab1d7faa958ac5aa1419d74a1f6d9e7a200e7c41c3514e794",
+    "deploy/table-checks/review-schedule/policy.json.patch": "e5e0888c674a04434e04eae59d6d5d5b59eaf86c948f9dedbcf2c08fff0efd63",
+    "deploy/table-checks/review-schedule/schedule-0910-20261209.json": "c8ff60b3cd71d33c6bf3c7a46c91b9aa4ff51b9e4b21ed4213f33aadef8b94df",
+    "deploy/table-checks/review-schedule/schedule-docs-0910-20261209.json": "527ce8e09bd8ff1afd58a9f47de411dea51be469b31f53857d4810512238f476",
+    "deploy/table-checks/review-schedule/verify_external.py.patch": "0167c8df68562807684c3d65cd4fa89b2e86e7b19ca99801f3495f94687764ff",
+    "docs/communication/TABLE_METRIC_CHECKS.md": "e34c46c85d0ae3466c1b612dfe3f610b1e8198e206bdc5c599f178523cc26fa6",
+    "docs/operations/REVIEWS_SCHEDULE_0910_20261209.md": "91c636c586ab925d58531c8aa59e7dcab1678b11494d7bdcfb51d0dc766bf436"
+  },
+  "installed_files": [
+    {
+      "source": "apps/msp_table_checks/checks.py",
+      "target": "/home/hermes/.local/share/msp/table-checks/release/checks.py",
+      "sha256": "b2f38940ab5d05086bb86be38c0c4a23df2f16db8a4c8a0c84f2c2a75f433699"
+    },
+    {
+      "source": "apps/msp_table_checks/runtime.py",
+      "target": "/home/hermes/.local/share/msp/table-checks/release/runtime.py",
+      "sha256": "4f20f429d7b411bcb1106acb59762b75721ceca3c9063cf4acc0ec756eee53a4"
+    },
+    {
+      "source": "apps/msp_table_checks/dispatch.py",
+      "target": "/home/hermes/.local/share/msp/table-checks/release/dispatch.py",
+      "sha256": "61df484396604238b4800bac317de4fb64eada004a168cbde153841ad208f4aa"
+    },
+    {
+      "source": "apps/msp_table_checks/systemd/msp-table-checks.timer",
+      "target": "/home/hermes/.config/systemd/user/msp-table-checks.timer",
+      "sha256": "8db5fe79969c1c3fd62caad9020706a628dfd3cb7f2b40a7adbd104d3a78a6e1"
+    },
+    {
+      "source": "apps/msp_table_checks/systemd/msp-table-checks.service",
+      "target": "/home/hermes/.config/systemd/user/msp-table-checks.service",
+      "sha256": "e5e13c6ca4a71e27d6526b36e42ffa90f9ad609e1a37c1fe8acac0da6a87330d"
+    },
+    {
+      "source": "apps/msp_table_checks/systemd/msp-table-checks-worker.service",
+      "target": "/home/hermes/.config/systemd/user/msp-table-checks-worker.service",
+      "sha256": "c60fac92a9a4a88b05b96d66a452fa6b307b20ed9e82009d55dfa52916b4f85b"
+    },
+    {
+      "source": "apps/msp_table_checks/systemd/msp-reviews-complaints.timer",
+      "target": "/home/hermes/.config/systemd/user/msp-reviews-complaints.timer",
+      "sha256": "369652ea0ed9d9911df15e881d482591bf12d8e0abba6aa73d4199b066f3462c"
+    },
+    {
+      "source": "deploy/table-checks/review-schedule/schedule-0910-20261209.json",
+      "target": "/home/hermes/.local/share/msp/review-complaints/schedule-0910-20261209.json",
+      "sha256": "c8ff60b3cd71d33c6bf3c7a46c91b9aa4ff51b9e4b21ed4213f33aadef8b94df"
+    },
+    {
+      "source": "deploy/table-checks/review-schedule/schedule-docs-0910-20261209.json",
+      "target": "/home/hermes/.local/share/msp/review-complaints/schedule-docs-0910-20261209.json",
+      "sha256": "527ce8e09bd8ff1afd58a9f47de411dea51be469b31f53857d4810512238f476"
+    },
+    {
+      "source": "apps/hermes/msp_table_checks_skill/SKILL.md",
+      "target": "/home/hermes/.hermes/skills/productivity/msp-table-checks/SKILL.md",
+      "sha256": "916aedf17be25040ae2efc4b29657a66c955c4b28b6c19bfdc7dce37a4819466"
+    },
+    {
+      "target": "/home/hermes/.local/share/msp/review-complaints/verify_external.py",
+      "sha256": "a5a4ea36445001b5819d1efbf37a53343697d3c5242a524369f9a2bc10233f37",
+      "source_patch": "deploy/table-checks/review-schedule/verify_external.py.patch"
+    },
+    {
+      "target": "/home/hermes/.local/share/msp/review-complaints/policy.json",
+      "sha256": "8f5e46369cd268e0eb2059cfd05fedde567c4d0ebd256886f3f5e3bba36f08de",
+      "source_patch": "deploy/table-checks/review-schedule/policy.json.patch"
+    }
+  ],
+  "private_review_patches": [
+    {
+      "target": "verify_external.py",
+      "baseline": "10-verify_external.py",
+      "patch": "deploy/table-checks/review-schedule/verify_external.py.patch",
+      "before_sha256": "ce38c0c1638f0605f436878beb93cc76d88a39fa46292e27265074d7a17ddb42",
+      "after_sha256": "a5a4ea36445001b5819d1efbf37a53343697d3c5242a524369f9a2bc10233f37"
+    },
+    {
+      "target": "policy.json",
+      "baseline": "6-policy.json",
+      "patch": "deploy/table-checks/review-schedule/policy.json.patch",
+      "before_sha256": "7467154cab61ed57a75f183636f1b18ac4de184961743bc4448e0747f2017611",
+      "after_sha256": "8f5e46369cd268e0eb2059cfd05fedde567c4d0ebd256886f3f5e3bba36f08de"
+    }
+  ],
+  "expected_user_timers": {
+    "msp-table-checks.timer": [
+      "ActiveState=active",
+      "UnitFileState=enabled",
+      "08:30:00 Europe/Moscow"
+    ],
+    "msp-reviews-complaints.timer": [
+      "ActiveState=active",
+      "UnitFileState=enabled",
+      "09:10/5:00 Europe/Moscow",
+      "10..23:00/5:00 Europe/Moscow"
+    ]
+  },
+  "private_not_published": [
+    "live registry and workbook locators",
+    "integration credentials and private pins",
+    "review baseline and complete private policy",
+    "source snapshots and business history"
+  ],
+  "first_live_acceptance": {
+    "day": "2026-12-09",
+    "metrics": 12,
+    "messages": 0,
+    "status": "SILENT_OK",
+    "calendar_cycle_not_asserted": true
+  }
+}

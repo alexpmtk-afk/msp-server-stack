@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "rule": "MSP_TABLE_METRIC_PRESENCE_V1",
+  "schedule": {
+    "time_msk": "08:30",
+    "days": "every day"
+  },
+  "destination": {
+    "chat_id": -1002485321031,
+    "thread_id": 1214
+  },
+  "sources": [
+    {
+      "id": "product_price",
+      "book": "",
+      "gid": 0,
+      "tab": "product_price",
+      "label": "Цены, комиссии / product_price",
+      "group_columns": [
+        "id_market",
+        "id_shop"
+      ],
+      "scopes": [
+        {
+          "market": "wb",
+          "shop": "ultra",
+          "market_name": "Wildberries",
+          "shop_name": "ИП Дмитриева"
+        },
+        {
+          "market": "wb",
+          "shop": "laser",
+          "market_name": "Wildberries",
+          "shop_name": "Лазер-мастер"
+        },
+        {
+          "market": "wb",
+          "shop": "novok",
+          "market_name": "Wildberries",
+          "shop_name": "ИП Новокшенов"
+        },
+        {
+          "market": "oz",
+          "shop": "ultra",
+          "market_name": "Ozon",
+          "shop_name": "ИП Дмитриева"
+        },
+        {
+          "market": "oz",
+          "shop": "laser",
+          "market_name": "Ozon",
+          "shop_name": "Лазер-мастер"
+        },
+        {
+          "market": "oz",
+          "shop": "novok",
+          "market_name": "Ozon",
+          "shop_name": "ИП Новокшенов"
+        }
+      ],
+      "metrics": [
+        {
+          "id": "prices",
+          "field": "price",
+          "label": "Цены",
+          "min_values": 2
+        },
+        {
+          "id": "minimum_prices",
+          "field": "price_disc_min",
+          "label": "Минимальные цены",
+          "min_values": 2
+        }
+      ]
+    }
+  ]
+}
