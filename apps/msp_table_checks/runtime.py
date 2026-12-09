@@ -1,0 +1,340 @@
+"""Daily table checks: read-only Google, durable results, problem-only delivery; no LLM."""
+import argparse
+import contextlib
+from datetime import datetime
+import fcntl
+import hashlib
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import checks
+
+ROOT = Path('/home/hermes/.local/share/msp/table-checks')
+MSK = ZoneInfo('Europe/Moscow')
+REASONS = {
+    'HEADER': 'нет ожидаемых столбцов или заголовки неоднозначны',
+    'TAB': 'нужная вкладка не найдена или переименована',
+    'AUTH': 'не удалось выполнить авторизацию для чтения; данные не проверены',
+    'HTTP_401': 'авторизация Google отклонена; данные не проверены',
+    'HTTP_403': 'нет доступа к таблице; данные не проверены',
+    'HTTP_404': 'таблица недоступна или не найдена; данные не проверены',
+    'HTTP_429': 'лимит чтения Google; данные не проверены',
+    'READ': 'не удалось прочитать таблицу; данные не проверены',
+    'INTERRUPTED': 'проверка прервалась; наличие данных не установлено',
+}
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
+                                     allow_nan=False).encode()).hexdigest()
+
+
+def atomic(path, value):
+    path = Path(path)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix='.check-', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w') as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            json.dump(value, stream, ensure_ascii=False, allow_nan=False)
+            stream.write('\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, path)
+        folder = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+
+
+def helper(key):
+    pins = json.loads((Path(__file__).parent / 'integrations.json').read_text())
+    entry = pins[key]
+    path = Path(entry['path'])
+    if hashlib.sha256(path.read_bytes()).hexdigest() != entry['sha256']:
+        raise ValueError('HELPER_DRIFT')
+    spec = importlib.util.spec_from_file_location('_table_check_' + key, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        raise ValueError('REDIRECT_FORBIDDEN')
+
+
+def reader():
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        token = helper('google').auth()
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    def get(path, params):
+        if not path.startswith('/v4/spreadsheets/') or '..' in path:
+            raise ValueError('READ_SCOPE')
+        request = urllib.request.Request('https://sheets.googleapis.com' + path + '?' +
+                                        urllib.parse.urlencode(params),
+                                        headers={'Authorization': 'Bearer ' + token}, method='GET')
+        with opener.open(request, timeout=25) as response:
+            raw = response.read(20_000_001)
+            if len(raw) > 20_000_000:
+                raise ValueError('RESPONSE_TOO_LARGE')
+            return json.loads(raw)
+    return get
+
+
+def failed(source, code):
+    return {'source_id': source['id'], 'label': source['label'], 'tab': source['tab'],
+            'code': code if code in REASONS else 'READ',
+            'items': [{**scope, 'metric_id': metric['id'], 'field': metric['field'],
+                       'label': metric['label'], 'minimum': metric['min_values'],
+                       'count': None, 'group_rows': None, 'status': 'UNKNOWN'}
+                      for scope in source['scopes'] for metric in source['metrics']]}
+
+
+def read_source(source, get):
+    base = '/v4/spreadsheets/' + source['book']
+    meta = get(base, {'fields': 'spreadsheetId,sheets(properties(sheetId,title))'})
+    if meta.get('spreadsheetId') != source['book']:
+        raise checks.InvalidSource('TAB')
+    matches = [s['properties']['title'] for s in meta.get('sheets', [])
+               if s['properties']['sheetId'] == source['gid']]
+    if matches != [source['tab']]:
+        raise checks.InvalidSource('TAB')
+    area = "'" + source['tab'].replace("'", "''") + "'"
+    data = get(base + '/values/' + urllib.parse.quote(area, safe=''),
+               {'valueRenderOption': 'UNFORMATTED_VALUE'})
+    return checks.assess(source, data.get('values', []))
+
+
+def collect(path, config, factory=reader, now=None):
+    checks.validate(config)
+    now = now or datetime.now(MSK)
+    if path.exists():
+        saved = json.loads(path.read_text())
+        if saved['day'] != now.astimezone(MSK).date().isoformat():
+            raise ValueError('CACHED_REPORT_DATE')
+        if saved['stage'] != 'COMPLETE':
+            saved.update(stage='COMPLETE', interrupted=True)
+            atomic(path, saved)
+        validate_document(saved)
+        return saved
+    doc = {'rule': config['rule'], 'day': now.date().isoformat(), 'checked_at': now.isoformat(),
+           'stage': 'STARTED', 'registry': config,
+           'sources': [failed(s, 'INTERRUPTED') for s in config['sources']]}
+    atomic(path, doc)
+    try:
+        get = factory()
+    except (Exception, SystemExit):
+        doc['sources'] = [failed(s, 'AUTH') for s in config['sources']]
+    else:
+        for index, source in enumerate(config['sources']):
+            try:
+                result = read_source(source, get)
+            except checks.InvalidSource as error:
+                result = failed(source, str(error))
+            except urllib.error.HTTPError as error:
+                result = failed(source, 'HTTP_' + str(error.code))
+                error.close()
+            except Exception:
+                result = failed(source, 'READ')
+            doc['sources'][index] = result
+            atomic(path, doc)
+    doc.update(stage='COMPLETE', finished_at=datetime.now(MSK).isoformat())
+    validate_document(doc)
+    atomic(path, doc)
+    return doc
+
+
+def validate_document(doc):
+    checks.validate(doc['registry'])
+    if doc['rule'] != doc['registry']['rule'] or doc['stage'] != 'COMPLETE':
+        raise ValueError('INCOMPLETE_REPORT')
+    if datetime.fromisoformat(doc['checked_at']).astimezone(MSK).date().isoformat() != doc['day']:
+        raise ValueError('REPORT_DATE')
+    expected = {s['id']: s for s in doc['registry']['sources']}
+    if len(doc['sources']) != len(expected) or {s['source_id'] for s in doc['sources']} != set(expected):
+        raise ValueError('SOURCE_COVERAGE')
+    for result in doc['sources']:
+        source = expected[result['source_id']]
+        if result['label'] != source['label'] or result['tab'] != source['tab']:
+            raise ValueError('SOURCE_IDENTITY')
+        keys = {(s['market'], s['shop'], m['id']): (s, m)
+                for s in source['scopes'] for m in source['metrics']}
+        observed = {(r['market'], r['shop'], r['metric_id']) for r in result['items']}
+        if len(result['items']) != len(keys) or observed != set(keys):
+            raise ValueError('METRIC_COVERAGE')
+        for row in result['items']:
+            scope, metric = keys[(row['market'], row['shop'], row['metric_id'])]
+            count = row['count']
+            if result['code'] != 'READ_OK':
+                if (result['code'] not in REASONS or row['status'] != 'UNKNOWN' or
+                        count is not None or row['minimum'] != metric['min_values'] or
+                        row['field'] != metric['field'] or row['label'] != metric['label'] or
+                        any(row[k] != scope[k] for k in ('market_name', 'shop_name'))):
+                    raise ValueError('INVALID_SOURCE_FAILURE')
+                continue
+            if type(count) is not int or count < 0:
+                raise ValueError('INVALID_COUNT')
+            wanted = 'OK' if count >= metric['min_values'] else ('MISSING' if count == 0 else 'INSUFFICIENT')
+            if (row['status'] != wanted or row['minimum'] != metric['min_values'] or
+                    row['field'] != metric['field'] or row['label'] != metric['label'] or
+                    any(row[k] != scope[k] for k in ('market_name', 'shop_name'))):
+                raise ValueError('METRIC_STATUS')
+
+
+def render(doc, max_units=3800):
+    validate_document(doc)
+    date = datetime.fromisoformat(doc['checked_at']).astimezone(MSK).strftime('%d.%m.%Y %H:%M МСК')
+    header = 'Проверка таблиц\n' + date
+    blocks = []
+    for source in doc['sources']:
+        title = '«' + source['label'] + '»'
+        if source['code'] != 'READ_OK':
+            blocks.append(title + '\n⚠️ ' + REASONS[source['code']])
+            continue
+        for row in source['items']:
+            if row['status'] == 'OK':
+                continue
+            reason = 'нет данных' if row['count'] == 0 else (
+                'недостаточно данных: ' + str(row['count']) + ', требуется хотя бы ' + str(row['minimum']))
+            blocks.append(title + '\n❌ ' + row['market_name'] + ' → ' + row['shop_name'] +
+                          ' — ' + row['label'] + ': ' + reason + '.')
+    if not blocks:
+        return []
+    chunks = []
+    current = header
+    for block in blocks:
+        proposed = current + '\n\n' + block
+        if len(proposed.encode('utf-16-le')) // 2 > max_units:
+            if current == header:
+                raise ValueError('REPORT_BLOCK_TOO_LONG')
+            chunks.append(current)
+            current = header + '\n\n' + block
+            if len(current.encode('utf-16-le')) // 2 > max_units:
+                raise ValueError('REPORT_BLOCK_TOO_LONG')
+        else:
+            current = proposed
+    chunks.append(current)
+    return chunks
+
+
+def notify(path, doc, api=None):
+    texts = render(doc)
+    signature = digest(doc)
+    target = doc['registry']['destination']
+    if path.exists():
+        previous = json.loads(path.read_text())
+        if previous['source_sha256'] != signature or previous['destination'] != target:
+            raise ValueError('DELIVERY_SOURCE_MISMATCH')
+        return previous
+    entry = {'day': doc['day'], 'destination': target, 'source_sha256': signature,
+             'status': 'PREPARED' if texts else 'SILENT_OK',
+             'parts': [{'text': text, 'status': 'PREPARED'} for text in texts]}
+    atomic(path, entry)
+    if not texts:
+        return entry
+    api = api or helper('telegram').api
+    for part in entry['parts']:
+        part['status'] = 'SENDING'
+        entry['status'] = 'SENDING'
+        atomic(path, entry)
+        try:
+            payload = {'chat_id': target['chat_id'], 'message_thread_id': target['thread_id'],
+                       'text': part['text'], 'disable_web_page_preview': True,
+                       'disable_notification': False}
+            answer = api('sendMessage', payload)
+            mid = answer.get('message_id')
+            def matches(message):
+                return (type(mid) is int and message.get('message_id') == mid and
+                        message.get('chat', {}).get('id') == target['chat_id'] and
+                        message.get('message_thread_id') == target['thread_id'] and
+                        message.get('text') == part['text'])
+            if not matches(answer):
+                raise ValueError('DELIVERY_IDENTITY')
+            part.update(status='ACCEPTED', message_id=mid)
+            atomic(path, entry)
+            try:
+                confirmed = matches(api('editMessageText', {'chat_id': target['chat_id'],
+                                                           'message_id': mid, 'text': part['text']}))
+            except RuntimeError as error:
+                confirmed = 'message is not modified' in str(error).lower()
+            part.update(status='SENT' if confirmed else 'UNCERTAIN', content_readback=confirmed)
+            if not confirmed:
+                raise ValueError('READBACK_UNCONFIRMED')
+        except Exception as error:
+            part.update(status='UNCERTAIN', error_type=type(error).__name__)
+            entry['status'] = 'UNCERTAIN'
+            atomic(path, entry)
+            return entry
+        atomic(path, entry)
+    entry['status'] = 'SENT'
+    atomic(path, entry)
+    return entry
+
+
+def verify(root=ROOT, day=None):
+    day = day or datetime.now(MSK).date().isoformat()
+    doc = json.loads((root / 'runs' / (day + '.json')).read_text())
+    entry = json.loads((root / 'deliveries' / (day + '.json')).read_text())
+    validate_document(doc)
+    texts = render(doc)
+    if (doc['day'] != day or entry['day'] != day or entry['source_sha256'] != digest(doc) or
+            entry['destination'] != doc['registry']['destination']):
+        raise ValueError('DAY_RECEIPT_MISMATCH')
+    if texts:
+        if (entry['status'] != 'SENT' or [p['text'] for p in entry['parts']] != texts or
+                any(p['status'] != 'SENT' or not p.get('content_readback') for p in entry['parts'])):
+            raise ValueError('DELIVERY_NOT_VERIFIED')
+    elif entry['status'] != 'SILENT_OK' or entry['parts']:
+        raise ValueError('SILENCE_NOT_VERIFIED')
+    return {'verified': True, 'day': day, 'status': entry['status'],
+            'metrics': sum(len(s['items']) for s in doc['sources']), 'messages': len(texts)}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('action', choices=['run', 'collect', 'verify'])
+    parser.add_argument('--state', type=Path, default=ROOT)
+    args = parser.parse_args()
+    os.umask(0o077)
+    if args.action == 'verify':
+        print(json.dumps(verify(args.state), ensure_ascii=False))
+        return 0
+    now = datetime.now(MSK)
+    if now.strftime('%H:%M') < '08:30':
+        print('{"status":"BEFORE_WINDOW"}')
+        return 0
+    args.state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (args.state / 'worker.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        day = now.date().isoformat()
+        config = json.loads((Path(__file__).parent / 'registry.json').read_text())
+        doc = collect(args.state / 'runs' / (day + '.json'), config, now=now)
+        if args.action == 'collect':
+            print(json.dumps({'day': day, 'sources': doc['sources']}, ensure_ascii=False))
+            return 0
+        notify(args.state / 'deliveries' / (day + '.json'), doc)
+        print(json.dumps(verify(args.state, day), ensure_ascii=False))
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        raise SystemExit(main())
+    except Exception as error:
+        print(json.dumps({'status': 'BLOCKED', 'error_type': type(error).__name__}))
+        raise SystemExit(1)

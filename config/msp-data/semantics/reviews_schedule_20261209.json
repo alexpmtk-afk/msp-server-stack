@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "rule": "WB_OZ_YESTERDAY_0910_V4_20261209",
+  "time_msk": "09:10",
+  "period": "yesterday",
+  "source_access": "readonly",
+  "calendar": [
+    "*-*-* 09:10/5:00 Europe/Moscow",
+    "*-*-* 10..23:00/5:00 Europe/Moscow"
+  ],
+  "independent_finance_start_msk": "09:00 unchanged",
+  "private_policy": "/home/hermes/.local/share/msp/review-complaints/policy.json",
+  "preserve": [
+    "worker.py",
+    "historical cutover and daily0900 receipts",
+    "classification decisions",
+    "delivery history and uncertain sends"
+  ],
+  "reference": "docs/operations/REVIEWS_SCHEDULE_0910_20261209.md"
+}

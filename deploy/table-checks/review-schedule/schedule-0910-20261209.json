@@ -1,0 +1,33 @@
+{
+  "policy": "WB_OZ_YESTERDAY_0910_V4_20261209",
+  "observed_at": "2026-12-09T08:58:02.613740+03:00",
+  "base_cutover_sha256": "87a7b3453c186a1f5f04db2e6aec5e798291ef5e0b324ebc3a515f4e8d7e35c2",
+  "base_daily_0900_sha256": "2494edfa61711aed829502631121b58cea3987a4fa043b1c5870998f0e160aa9",
+  "sha256_overrides": {
+    "/home/hermes/.local/share/msp/review-complaints/policy.json": {
+      "before_sha256": "7467154cab61ed57a75f183636f1b18ac4de184961743bc4448e0747f2017611",
+      "after_sha256": "8f5e46369cd268e0eb2059cfd05fedde567c4d0ebd256886f3f5e3bba36f08de"
+    },
+    "/home/hermes/.local/share/msp/review-complaints/verify_external.py": {
+      "before_sha256": "ce38c0c1638f0605f436878beb93cc76d88a39fa46292e27265074d7a17ddb42",
+      "after_sha256": "c55f03b125d33d222240fb14ced1304bb834d09b1d570765a0f6bb688a14d834"
+    },
+    "/home/hermes/.config/systemd/user/msp-reviews-complaints.timer": {
+      "before_sha256": "218307da69abe757b16673ea304fa35e17cda34c72318c6f6d99200773395b2a",
+      "after_sha256": "369652ea0ed9d9911df15e881d482591bf12d8e0abba6aa73d4199b066f3462c"
+    }
+  },
+  "authorized_rule": {
+    "time_msk": "09:10",
+    "period": "yesterday",
+    "on_calendar": [
+      "*-*-* 09:10/5:00 Europe/Moscow",
+      "*-*-* 10..23:00/5:00 Europe/Moscow"
+    ]
+  },
+  "worker_unchanged_sha256": "df0672804868fcc6dea7d1917ebd9ac1c61ac7c973a07e785789123c0d9603ed",
+  "service_invocation_id_unchanged": "5869856226454c1097618e4561ea1132",
+  "business_history_preserved": true,
+  "next_calendar_run_observed": false,
+  "scope": "schedule only; no worker/model/Google/Telegram invocation; historical manifests and verification.json unchanged"
+}

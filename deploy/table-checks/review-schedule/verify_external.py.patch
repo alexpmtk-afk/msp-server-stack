@@ -1,0 +1,36 @@
+--- a/verify_external.py
++++ b/verify_external.py
+@@ -12 +12 @@
+-def main(w,policy):
++def verify_schedule(w,policy):
+@@ -20,0 +21,17 @@
++    schedule=json.loads((w.BASE/'schedule-0910-20261209.json').read_text())
++    assert schedule['policy']=='WB_OZ_YESTERDAY_0910_V4_20261209'
++    assert hashlib.sha256((w.BASE/'daily-0900-20261206.json').read_bytes()).hexdigest()==schedule['base_daily_0900_sha256']
++    assert schedule['base_cutover_sha256']==revision['base_cutover_sha256']
++    expected={str(Path('/home/hermes/.config/systemd/user/msp-reviews-complaints.timer')),str(w.BASE/'policy.json'),str(w.BASE/'verify_external.py')}
++    assert set(schedule['sha256_overrides'])==expected
++    for path,change in schedule['sha256_overrides'].items():
++        assert hashes.get(path)==change['before_sha256'],path
++        hashes[path]=change['after_sha256']
++    docs=json.loads((w.BASE/'schedule-docs-0910-20261209.json').read_text())
++    assert docs['policy']=='WB_OZ_0910_DOCUMENTATION_V1_20261209'
++    assert docs['base_schedule_sha256']==hashlib.sha256((w.BASE/'schedule-0910-20261209.json').read_bytes()).hexdigest()
++    expected_docs={str(w.BASE/'verify_external.py'),'/opt/mcp/projects/msp-server-stack/config/msp-data/semantics/hermes_review_complaints.json'}
++    assert set(docs['sha256_overrides'])==expected_docs
++    for path,change in docs['sha256_overrides'].items():
++        assert hashes.get(path)==change['before_sha256'],path
++        hashes[path]=change['after_sha256']
+@@ -23 +40 @@
+-    assert policy['allowed_marketplaces']==['wb','oz'] and policy['analysis_not_before_msk']=='09:00' and policy['analysis_period']=='yesterday'
++    assert policy['allowed_marketplaces']==['wb','oz'] and policy['analysis_not_before_msk']=='09:10' and policy['analysis_period']=='yesterday'
+@@ -25,0 +43,4 @@
++    return manifest
++
++def main(w,policy):
++    manifest=verify_schedule(w,policy)
+@@ -68,2 +89,2 @@
+-            'daily_rule':{'time_msk':'09:00','period':'yesterday','source_observation':observed,'zero_result':'owner summary only; no group','cabinet_api_collection':False}}
+-    db.close();(w.BASE/'verification.json').write_text(json.dumps(result,ensure_ascii=False,indent=2));print(json.dumps(result,ensure_ascii=False))
++            'daily_rule':{'time_msk':policy['analysis_not_before_msk'],'period':'yesterday','source_observation':observed,'zero_result':'owner summary only; no group','cabinet_api_collection':False}}
++    db.close();(w.BASE/'verification-0910.json').write_text(json.dumps(result,ensure_ascii=False,indent=2));print(json.dumps(result,ensure_ascii=False))

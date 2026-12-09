@@ -1,0 +1,10 @@
+[Unit]
+Description=Cabinet MP table-check daily admission (no LLM)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /home/hermes/.local/share/msp/table-checks/release/dispatch.py
+WorkingDirectory=/home/hermes/.local/share/msp/table-checks/release
+UMask=0077
+NoNewPrivileges=true
+TimeoutStartSec=45

@@ -1,0 +1,10 @@
+{
+  "google": {
+    "path": "/home/hermes/.hermes/google-drive/drive_audit.py",
+    "sha256": ""
+  },
+  "telegram": {
+    "path": "/home/hermes/.local/share/msp/sig032-approval/flow.py",
+    "sha256": ""
+  }
+}

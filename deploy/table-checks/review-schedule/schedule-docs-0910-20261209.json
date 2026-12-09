@@ -1,0 +1,16 @@
+{
+  "policy": "WB_OZ_0910_DOCUMENTATION_V1_20261209",
+  "observed_at": "2026-12-09T09:26:52.866026+03:00",
+  "base_schedule_sha256": "c8ff60b3cd71d33c6bf3c7a46c91b9aa4ff51b9e4b21ed4213f33aadef8b94df",
+  "sha256_overrides": {
+    "/home/hermes/.local/share/msp/review-complaints/verify_external.py": {
+      "before_sha256": "c55f03b125d33d222240fb14ced1304bb834d09b1d570765a0f6bb688a14d834",
+      "after_sha256": "a5a4ea36445001b5819d1efbf37a53343697d3c5242a524369f9a2bc10233f37"
+    },
+    "/opt/mcp/projects/msp-server-stack/config/msp-data/semantics/hermes_review_complaints.json": {
+      "before_sha256": "1a879070de77dbc380a121324e889cebd879d9faa325e2e0e0743fc53e522eb4",
+      "after_sha256": "81072a98a623872d5c644c01e1e9104c4be36bf4706eac48d9ee03cd6193049a"
+    }
+  },
+  "scope": "Owner-approved 09:10 documentation and exact verifier chain only; initial schedule receipt, cutover, historical daily receipt and worker unchanged. No model, source writes or Telegram calls."
+}
