@@ -127,6 +127,57 @@
           "label": "ИП Новокшенов (novok)"
         }
       ]
+    },
+    {
+      "id": "oz_finance_ultra",
+      "kind": "monthly_report",
+      "book": "",
+      "gid": 0,
+      "tab": "OZultra",
+      "label": "Финансовый отчёт Ozon",
+      "scope_id": "ultra",
+      "scope_label": "ИП Дмитриева (ultra)",
+      "start_day": 4,
+      "timezone": "Europe/Moscow",
+      "expected_month": "previous_calendar_month",
+      "identity_fields": [
+        "market_article",
+        "Артикул"
+      ]
+    },
+    {
+      "id": "oz_finance_laser",
+      "kind": "monthly_report",
+      "book": "",
+      "gid": 0,
+      "tab": "OZlaser",
+      "label": "Финансовый отчёт Ozon",
+      "scope_id": "laser",
+      "scope_label": "Лазер-мастер (laser)",
+      "start_day": 4,
+      "timezone": "Europe/Moscow",
+      "expected_month": "previous_calendar_month",
+      "identity_fields": [
+        "market_article",
+        "Артикул"
+      ]
+    },
+    {
+      "id": "oz_finance_novok",
+      "kind": "monthly_report",
+      "book": "",
+      "gid": 0,
+      "tab": "OZnovok",
+      "label": "Финансовый отчёт Ozon",
+      "scope_id": "novok",
+      "scope_label": "ИП Новокшенов (novok)",
+      "start_day": 4,
+      "timezone": "Europe/Moscow",
+      "expected_month": "previous_calendar_month",
+      "identity_fields": [
+        "market_article",
+        "Артикул"
+      ]
     }
   ],
   "spp_message_format": "compact_v1"

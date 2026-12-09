@@ -12,7 +12,8 @@ from zoneinfo import ZoneInfo
 SOURCE = Path(__file__).resolve().parent
 ROOT = Path('/home/hermes/.local/share/msp/table-checks')
 UNITS = Path('/home/hermes/.config/systemd/user')
-FILES = ('checks.py', 'runtime.py', 'dispatch.py', 'registry.json', 'integrations.json')
+FILES = ('checks.py', 'runtime.py', 'monthly_report.py', 'period_value.py',
+         'dispatch.py', 'registry.json', 'integrations.json')
 UNIT_NAMES = ('msp-table-checks.timer', 'msp-table-checks.service', 'msp-table-checks-worker.service')
 
 

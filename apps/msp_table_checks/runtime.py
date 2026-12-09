@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks
+import monthly_report
 
 ROOT = Path('/home/hermes/.local/share/msp/table-checks')
 MSK = ZoneInfo('Europe/Moscow')
@@ -96,7 +97,9 @@ def reader():
     return get
 
 
-def failed(source, code):
+def failed(source, code, now=None):
+    if source.get('kind') == 'monthly_report':
+        return monthly_report.failure(source, code if code in REASONS else 'READ', now or datetime.now(MSK))
     if source.get('kind') == 'latest_date':
         return {'source_id': source['id'], 'label': source['label'], 'tab': source['tab'],
                 'code': code if code in REASONS else 'READ',
@@ -113,20 +116,32 @@ def failed(source, code):
 
 
 def read_source(source, get, now=None):
+    if source.get('kind') == 'monthly_report' and not monthly_report.due(source, now or datetime.now(MSK)):
+        return monthly_report.failure(source, 'NOT_DUE', now or datetime.now(MSK))
     base = '/v4/spreadsheets/' + source['book']
-    meta = get(base, {'fields': 'spreadsheetId,sheets(properties(sheetId,title))'})
+    fields = 'spreadsheetId,sheets(properties(sheetId,title))'
+    if source.get('kind') == 'monthly_report':
+        fields += ',properties(locale)'
+    meta = get(base, {'fields': fields})
     if meta.get('spreadsheetId') != source['book']:
         raise checks.InvalidSource('TAB')
     matches = [s['properties']['title'] for s in meta.get('sheets', [])
                if s['properties']['sheetId'] == source['gid']]
     if matches != [source['tab']]:
         raise checks.InvalidSource('TAB')
+    locale = None
+    if source.get('kind') == 'monthly_report':
+        locale = meta.get('properties', {}).get('locale')
+        if not isinstance(locale, str) or not locale.strip():
+            raise checks.InvalidSource('READ')
     area = "'" + source['tab'].replace("'", "''") + "'"
     data = get(base + '/values/' + urllib.parse.quote(area, safe=''),
                {'valueRenderOption': 'UNFORMATTED_VALUE'})
     rows = data.get('values', [])
     try:
-        if source.get('kind') == 'latest_date':
+        if source.get('kind') == 'monthly_report':
+            result = monthly_report.assess(source, rows, now or datetime.now(MSK), locale)
+        elif source.get('kind') == 'latest_date':
             result = checks.assess_latest(source, rows, now or datetime.now(MSK))
         else:
             result = checks.assess(source, rows)
@@ -152,23 +167,25 @@ def collect(path, config, factory=reader, now=None):
         return saved
     doc = {'rule': config['rule'], 'day': now.astimezone(MSK).date().isoformat(), 'checked_at': now.isoformat(),
            'stage': 'STARTED', 'registry': config,
-           'sources': [failed(s, 'INTERRUPTED') for s in config['sources']]}
+           'sources': [failed(s, 'INTERRUPTED', now) for s in config['sources']]}
     atomic(path, doc)
     try:
-        get = factory()
+        active = any(s.get('kind') != 'monthly_report' or monthly_report.due(s, now)
+                     for s in config['sources'])
+        get = factory() if active else None
     except (Exception, SystemExit):
-        doc['sources'] = [failed(s, 'AUTH') for s in config['sources']]
+        doc['sources'] = [failed(s, 'AUTH', now) for s in config['sources']]
     else:
         for index, source in enumerate(config['sources']):
             try:
                 result = read_source(source, get, now if fixed_clock else None)
             except checks.InvalidSource as error:
-                result = failed(source, str(error))
+                result = failed(source, str(error), now)
             except urllib.error.HTTPError as error:
-                result = failed(source, 'HTTP_' + str(error.code))
+                result = failed(source, 'HTTP_' + str(error.code), now)
                 error.close()
             except Exception:
-                result = failed(source, 'READ')
+                result = failed(source, 'READ', now)
             doc['sources'][index] = result
             atomic(path, doc)
     doc.update(stage='COMPLETE', finished_at=datetime.now(MSK).isoformat())
@@ -238,6 +255,11 @@ def validate_document(doc):
         source = expected[result['source_id']]
         if result['label'] != source['label'] or result['tab'] != source['tab']:
             raise ValueError('SOURCE_IDENTITY')
+        if source.get('kind') == 'monthly_report':
+            if result.get('code') not in (*REASONS, 'READ_OK', 'NOT_DUE'):
+                raise ValueError('MONTHLY_SOURCE_CODE')
+            monthly_report.validate_result(source, result, doc)
+            continue
         if source.get('kind') == 'latest_date':
             validate_latest_result(source, result, doc)
             continue
@@ -291,9 +313,18 @@ def render(doc, max_units=3800):
     blocks = []
     compact_spp = doc['registry'].get('spp_message_format') == 'compact_v1'
     spp_lines = []
+    monthly_lines = []
+    monthly_ids = {s['id'] for s in doc['registry']['sources'] if s.get('kind') == 'monthly_report'}
     latest_ids = {s['id'] for s in doc['registry']['sources'] if s.get('kind') == 'latest_date'}
     for source in doc['sources']:
         title = '«' + source['label'] + '»'
+        if source['source_id'] in monthly_ids:
+            row = source['items'][0]
+            if row['status'] not in ('OK', 'NOT_DUE'):
+                period = row['expected_month'][5:7] + '.' + row['expected_month'][:4]
+                reason = 'не получен за ' if row['status'] == 'MISSING' else 'не удалось проверить отчёт за '
+                monthly_lines.append(row['label'] + ' — ' + reason + period)
+            continue
         if source['source_id'] in latest_ids:
             for row in source['items']:
                 if row['status'] == 'OK':
@@ -343,6 +374,8 @@ def render(doc, max_units=3800):
                           ' — ' + row['label'] + ': ' + reason + '.')
     if spp_lines:
         blocks.append('Скидка постоянного покупателя\n' + '\n'.join(spp_lines))
+    if monthly_lines:
+        blocks.append('Финансовый отчёт Ozon\n' + '\n'.join(monthly_lines))
     if not blocks:
         return []
     chunks = []
