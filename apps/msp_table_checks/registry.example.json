@@ -80,6 +80,38 @@
         "locator": "last_nonempty_header_cell",
         "format": "DD-MM HH:MM"
       }
+    },
+    {
+      "id": "wb_spp",
+      "kind": "latest_date",
+      "book": "",
+      "gid": 0,
+      "tab": "СПП ВБ",
+      "label": "Скидка постоянного покупателя Wildberries",
+      "date_field": "datedoc",
+      "max_age_days": 1,
+      "timezone": "Europe/Moscow",
+      "group_field": null,
+      "scopes": [
+        {"id": "all", "label": "Wildberries"}
+      ]
+    },
+    {
+      "id": "oz_spp",
+      "kind": "latest_date",
+      "book": "",
+      "gid": 0,
+      "tab": "ЦЕНЫ ОЗ КЛИЕНТ",
+      "label": "Скидка постоянного покупателя Ozon",
+      "date_field": "datedoc",
+      "max_age_days": 1,
+      "timezone": "Europe/Moscow",
+      "group_field": "nameblock",
+      "scopes": [
+        {"id": "ultra", "value": "ultra", "label": "ИП Дмитриева (ultra)"},
+        {"id": "laser", "value": "laser", "label": "Лазер-мастер (laser)"},
+        {"id": "novok", "value": "novok", "label": "ИП Новокшенов (novok)"}
+      ]
     }
   ]
 }

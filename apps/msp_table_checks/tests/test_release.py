@@ -27,7 +27,8 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             checks.validate(config)
         configured = copy.deepcopy(config)
-        configured['sources'][0]['book'] = 'x' * 24
+        for source in configured['sources']:
+            source['book'] = 'x' * 24
         checks.validate(configured)
 
     def test_both_calendars_preserve_weekends_and_later_hour_slots(self):

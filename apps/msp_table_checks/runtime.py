@@ -1,7 +1,7 @@
 """Daily table checks: read-only Google, durable results, problem-only delivery; no LLM."""
 import argparse
 import contextlib
-from datetime import datetime
+from datetime import datetime, timedelta
 import fcntl
 import hashlib
 import importlib.util
@@ -97,6 +97,10 @@ def reader():
 
 
 def failed(source, code):
+    if source.get('kind') == 'latest_date':
+        return {'source_id': source['id'], 'label': source['label'], 'tab': source['tab'],
+                'code': code if code in REASONS else 'READ',
+                'items': [checks.latest_item(source, scope) for scope in source['scopes']]}
     result = {'source_id': source['id'], 'label': source['label'], 'tab': source['tab'],
             'code': code if code in REASONS else 'READ',
             'items': [{**scope, 'metric_id': metric['id'], 'field': metric['field'],
@@ -122,7 +126,10 @@ def read_source(source, get, now=None):
                {'valueRenderOption': 'UNFORMATTED_VALUE'})
     rows = data.get('values', [])
     try:
-        result = checks.assess(source, rows)
+        if source.get('kind') == 'latest_date':
+            result = checks.assess_latest(source, rows, now or datetime.now(MSK))
+        else:
+            result = checks.assess(source, rows)
     except checks.InvalidSource as error:
         result = failed(source, str(error))
     if 'freshness' in source:
@@ -143,7 +150,7 @@ def collect(path, config, factory=reader, now=None):
             atomic(path, saved)
         validate_document(saved)
         return saved
-    doc = {'rule': config['rule'], 'day': now.date().isoformat(), 'checked_at': now.isoformat(),
+    doc = {'rule': config['rule'], 'day': now.astimezone(MSK).date().isoformat(), 'checked_at': now.isoformat(),
            'stage': 'STARTED', 'registry': config,
            'sources': [failed(s, 'INTERRUPTED') for s in config['sources']]}
     atomic(path, doc)
@@ -170,6 +177,54 @@ def collect(path, config, factory=reader, now=None):
     return doc
 
 
+def validate_latest_result(source, result, doc):
+    scopes = {s['id']: s for s in source['scopes']}
+    items = result.get('items')
+    if (not isinstance(items, list) or len(items) != len(scopes) or
+            any(not isinstance(r, dict) for r in items) or
+            {r.get('scope_id') for r in items} != set(scopes)):
+        raise ValueError('LATEST_COVERAGE')
+    if 'freshness' in result:
+        raise ValueError('UNEXPECTED_FRESHNESS')
+    if result['code'] != 'READ_OK':
+        if result['code'] not in REASONS or any(
+                row != checks.latest_item(source, scopes[row['scope_id']]) for row in items):
+            raise ValueError('LATEST_SOURCE_FAILURE')
+        return
+    rows_read = result.get('rows_read')
+    if type(rows_read) is not int or rows_read < 0:
+        raise ValueError('LATEST_ROWS')
+    total_rows = 0
+    for row in items:
+        scope = scopes[row['scope_id']]
+        counts = [row.get(k) for k in ('valid_dates', 'invalid_dates', 'group_rows')]
+        if any(type(v) is not int or v < 0 for v in counts):
+            raise ValueError('LATEST_COUNTS')
+        valid, invalid, group_rows = counts
+        if valid + invalid != group_rows or group_rows > rows_read:
+            raise ValueError('LATEST_COUNTS')
+        total_rows += group_rows
+        latest = row.get('latest_date')
+        parsed_latest = checks.parse_date(latest)
+        if ((valid == 0) != (latest is None) or
+                (latest is not None and (not isinstance(latest, str) or
+                 parsed_latest is None or parsed_latest.isoformat() != latest))):
+            raise ValueError('LATEST_DATE')
+        try:
+            observed_at = datetime.fromisoformat(row['checked_at'])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError('LATEST_OBSERVATION_TIME') from None
+        if (observed_at.utcoffset() is None or
+                observed_at.astimezone(MSK).date().isoformat() != doc['day'] or
+                observed_at < datetime.fromisoformat(doc['checked_at'])):
+            raise ValueError('LATEST_OBSERVATION_TIME')
+        wanted = checks.latest_item(source, scope, latest, valid, invalid, group_rows, observed_at)
+        if row != wanted:
+            raise ValueError('LATEST_STATUS')
+    if total_rows > rows_read or (source['group_field'] is None and total_rows != rows_read):
+        raise ValueError('LATEST_ROWS')
+
+
 def validate_document(doc):
     checks.validate(doc['registry'])
     if doc['rule'] != doc['registry']['rule'] or doc['stage'] != 'COMPLETE':
@@ -183,6 +238,9 @@ def validate_document(doc):
         source = expected[result['source_id']]
         if result['label'] != source['label'] or result['tab'] != source['tab']:
             raise ValueError('SOURCE_IDENTITY')
+        if source.get('kind') == 'latest_date':
+            validate_latest_result(source, result, doc)
+            continue
         if 'freshness' in source:
             fresh = result.get('freshness')
             if not isinstance(fresh, dict):
@@ -231,8 +289,28 @@ def render(doc, max_units=3800):
     date = datetime.fromisoformat(doc['checked_at']).astimezone(MSK).strftime('%d.%m.%Y %H:%M МСК')
     header = 'Проверка таблиц\n' + date
     blocks = []
+    latest_ids = {s['id'] for s in doc['registry']['sources'] if s.get('kind') == 'latest_date'}
     for source in doc['sources']:
         title = '«' + source['label'] + '»'
+        if source['source_id'] in latest_ids:
+            for row in source['items']:
+                if row['status'] == 'OK':
+                    continue
+                if source['code'] != 'READ_OK':
+                    reason = REASONS[source['code']]
+                else:
+                    reason = {'STALE': 'найденная максимальная дата устарела',
+                              'FUTURE': 'найдена будущая дата; свежесть не подтверждена',
+                              'MISSING': 'даты не найдены',
+                              'UNKNOWN': 'есть нераспознанные даты; свежесть не проверена'}[row['status']]
+                latest = row['latest_date'] or 'не установлена'
+                earliest = row['earliest_acceptable_date'] or (
+                    datetime.fromisoformat(doc['checked_at']).astimezone(MSK).date() -
+                    timedelta(days=1)).isoformat()
+                blocks.append(title + '\n⚠️ ' + row['label'] + ' — ' + reason +
+                              '; максимальная дата: ' + latest +
+                              '; допустимая дата: от ' + earliest + ' до ' + doc['day'] + ' по Москве.')
+            continue
         fresh = source.get('freshness')
         if fresh and fresh['status'] not in ('OK', 'UNKNOWN'):
             reasons = {'MISSING': 'метка обновления в конце первой строки не найдена',
