@@ -85,6 +85,23 @@
     "source_writes": false,
     "total_checks_with_original_sources": 17
   },
+  "economy_reports": {
+    "kind": "economy_reports",
+    "tabs": "storeeco_<wb|oz>_<ultra|laser|novok>",
+    "identity_fields": ["мп", "производство", "начисления"],
+    "server_locator": "unique 🔄 header; ignore right-hand info column; no fixed AB",
+    "server_and_reports_policy": "current Moscow day; literal DD-MM HH:MM; no source year invention; no future time",
+    "ozon": "all expected articles of Экономика магазина; one result per cabinet",
+    "wildberries": ["Ежедневные детализации", "Сводный по продавцу"],
+    "weekly": "never substitutes daily; old weekly does not fail fresh daily",
+    "unknown": "missing/duplicate/foreign/unrecognized article/date/source is not old or healthy",
+    "server_only_problem": "single cabinet warning, not duplicate WB report lines",
+    "result_status": "server plus reports; report_status preserves independent report verdict",
+    "new_results": 9,
+    "configured_total_results": 32,
+    "success_notification": false,
+    "source_writes_or_vendor_api_or_llm": false
+  },
   "stock_columns": {
     "kind": "column_presence",
     "tab": "все_артикулы_чистый",

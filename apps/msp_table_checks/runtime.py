@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks
 import monthly_report
 import column_presence
+import economy_reports
 
 ROOT = Path('/home/hermes/.local/share/msp/table-checks')
 MSK = ZoneInfo('Europe/Moscow')
@@ -99,6 +100,8 @@ def reader():
 
 
 def failed(source, code, now=None):
+    if source.get('kind') == 'economy_reports':
+        return economy_reports.failure(source, code if code in REASONS else 'READ', now or datetime.now(MSK))
     if source.get('kind') == 'column_presence':
         return column_presence.failure(source, code if code in REASONS else 'READ')
     if source.get('kind') == 'monthly_report':
@@ -142,7 +145,9 @@ def read_source(source, get, now=None):
                {'valueRenderOption': 'UNFORMATTED_VALUE'})
     rows = data.get('values', [])
     try:
-        if source.get('kind') == 'column_presence':
+        if source.get('kind') == 'economy_reports':
+            result = economy_reports.assess(source, rows, now or datetime.now(MSK))
+        elif source.get('kind') == 'column_presence':
             result = column_presence.assess(source, rows)
         elif source.get('kind') == 'monthly_report':
             result = monthly_report.assess(source, rows, now or datetime.now(MSK), locale)
@@ -260,6 +265,11 @@ def validate_document(doc):
         source = expected[result['source_id']]
         if result['label'] != source['label'] or result['tab'] != source['tab']:
             raise ValueError('SOURCE_IDENTITY')
+        if source.get('kind') == 'economy_reports':
+            if result.get('code') not in (*REASONS, 'READ_OK'):
+                raise ValueError('ECONOMY_SOURCE_CODE')
+            economy_reports.validate_result(source, result, doc)
+            continue
         if source.get('kind') == 'column_presence':
             if result.get('code') not in (*REASONS, 'READ_OK'):
                 raise ValueError('COLUMN_SOURCE_CODE')
@@ -324,11 +334,15 @@ def render(doc, max_units=3800):
     compact_spp = doc['registry'].get('spp_message_format') == 'compact_v1'
     spp_lines = []
     monthly_lines = []
+    economy_lines = []
     monthly_ids = {s['id'] for s in doc['registry']['sources'] if s.get('kind') == 'monthly_report'}
     latest_ids = {s['id'] for s in doc['registry']['sources'] if s.get('kind') == 'latest_date'}
     for source in doc['sources']:
         title = '«' + source['label'] + '»'
         configured = next(s for s in doc['registry']['sources'] if s['id'] == source['source_id'])
+        if configured.get('kind') == 'economy_reports':
+            economy_lines.extend(economy_reports.render_lines(configured, source))
+            continue
         if configured.get('kind') == 'column_presence':
             lines = []
             for row in source['items']:
@@ -404,6 +418,8 @@ def render(doc, max_units=3800):
         blocks.append('Скидка постоянного покупателя\n' + '\n'.join(spp_lines))
     if monthly_lines:
         blocks.append('Финансовый отчёт Ozon\n' + '\n'.join(monthly_lines))
+    if economy_lines:
+        blocks.append('Экономика маркетплейсов\n' + '\n'.join(economy_lines))
     if not blocks:
         return []
     chunks = []
