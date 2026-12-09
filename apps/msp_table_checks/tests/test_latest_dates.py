@@ -45,7 +45,43 @@ def snapshot(rows, grouped=False, now=NOW, failure=None):
     return doc, calls
 
 
+def use_compact_spp(doc):
+    doc['registry']['spp_message_format'] = 'compact_v1'
+    for source, result in zip(doc['registry']['sources'], doc['sources']):
+        source['id'] = 'oz_spp' if source['group_field'] else 'wb_spp'
+        result['source_id'] = source['id']
+
+
 class LatestDateTests(unittest.TestCase):
+    def test_compact_wb_message_exact_owner_format(self):
+        doc, _ = snapshot([['datedoc'], ['2026-11-14']])
+        use_compact_spp(doc)
+        self.assertEqual(RUNTIME.render(doc), [
+            'Проверка таблиц\n09.12.2026 08:30 МСК\n\n'
+            'Скидка постоянного покупателя\n'
+            'Wildberries — последняя дата обновления: 14.11.2026'])
+
+    def test_compact_common_heading_and_only_problematic_ozon_shops(self):
+        doc, _ = snapshot([['datedoc'], ['2026-11-14']])
+        oz, _ = snapshot([['nameblock', 'datedoc'], ['ultra', '2026-12-09'],
+                          ['laser', '2026-12-07'], ['novok', '2026-12-09']], True)
+        doc['registry']['sources'] += oz['registry']['sources']
+        doc['sources'] += oz['sources']
+        use_compact_spp(doc)
+        text = '\n'.join(RUNTIME.render(doc))
+        self.assertEqual(text.count('Скидка постоянного покупателя'), 1)
+        self.assertIn('Ozon — Лазер-мастер (laser) — последняя дата обновления: 07.12.2026', text)
+        self.assertNotIn('ultra', text)
+        self.assertNotIn('novok', text)
+        self.assertNotIn('допустимая', text)
+        self.assertNotIn('устарела', text)
+
+    def test_compact_unknown_never_invents_a_date(self):
+        doc, _ = snapshot([], failure=TimeoutError())
+        use_compact_spp(doc)
+        self.assertTrue(RUNTIME.render(doc)[0].endswith(
+            'Wildberries — последняя дата обновления: не установлена'))
+
     def test_explicit_iso_timezone_uses_moscow_calendar_date(self):
         doc, _ = snapshot([['datedoc'], ['2026-12-07T23:30:00Z']])
         self.assertEqual(doc['sources'][0]['items'][0]['latest_date'], '2026-12-08')
