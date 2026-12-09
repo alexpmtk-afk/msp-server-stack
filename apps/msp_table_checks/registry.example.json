@@ -93,7 +93,10 @@
       "timezone": "Europe/Moscow",
       "group_field": null,
       "scopes": [
-        {"id": "all", "label": "Wildberries"}
+        {
+          "id": "all",
+          "label": "Wildberries"
+        }
       ]
     },
     {
@@ -108,10 +111,23 @@
       "timezone": "Europe/Moscow",
       "group_field": "nameblock",
       "scopes": [
-        {"id": "ultra", "value": "ultra", "label": "ИП Дмитриева (ultra)"},
-        {"id": "laser", "value": "laser", "label": "Лазер-мастер (laser)"},
-        {"id": "novok", "value": "novok", "label": "ИП Новокшенов (novok)"}
+        {
+          "id": "ultra",
+          "value": "ultra",
+          "label": "ИП Дмитриева (ultra)"
+        },
+        {
+          "id": "laser",
+          "value": "laser",
+          "label": "Лазер-мастер (laser)"
+        },
+        {
+          "id": "novok",
+          "value": "novok",
+          "label": "ИП Новокшенов (novok)"
+        }
       ]
     }
-  ]
+  ],
+  "spp_message_format": "compact_v1"
 }

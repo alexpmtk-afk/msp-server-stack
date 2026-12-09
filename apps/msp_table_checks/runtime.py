@@ -289,12 +289,21 @@ def render(doc, max_units=3800):
     date = datetime.fromisoformat(doc['checked_at']).astimezone(MSK).strftime('%d.%m.%Y %H:%M МСК')
     header = 'Проверка таблиц\n' + date
     blocks = []
+    compact_spp = doc['registry'].get('spp_message_format') == 'compact_v1'
+    spp_lines = []
     latest_ids = {s['id'] for s in doc['registry']['sources'] if s.get('kind') == 'latest_date'}
     for source in doc['sources']:
         title = '«' + source['label'] + '»'
         if source['source_id'] in latest_ids:
             for row in source['items']:
                 if row['status'] == 'OK':
+                    continue
+                if compact_spp and source['source_id'] in ('wb_spp', 'oz_spp'):
+                    latest = (datetime.fromisoformat(row['latest_date']).strftime('%d.%m.%Y')
+                              if row['latest_date'] else 'не установлена')
+                    market = 'Wildberries' if source['source_id'] == 'wb_spp' else 'Ozon'
+                    label = market if source['source_id'] == 'wb_spp' else market + ' — ' + row['label']
+                    spp_lines.append(label + ' — последняя дата обновления: ' + latest)
                     continue
                 if source['code'] != 'READ_OK':
                     reason = REASONS[source['code']]
@@ -332,6 +341,8 @@ def render(doc, max_units=3800):
                 'недостаточно данных: ' + str(row['count']) + ', требуется хотя бы ' + str(row['minimum']))
             blocks.append(title + '\n❌ ' + row['market_name'] + ' → ' + row['shop_name'] +
                           ' — ' + row['label'] + ': ' + reason + '.')
+    if spp_lines:
+        blocks.append('Скидка постоянного покупателя\n' + '\n'.join(spp_lines))
     if not blocks:
         return []
     chunks = []

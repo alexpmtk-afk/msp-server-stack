@@ -53,18 +53,45 @@
     "total_checks_for_initial_source": 13
   },
   "latest_date_sources": [
-    {"id":"wb_spp","tab":"СПП ВБ","date_field":"datedoc","group_field":null,"scope":"whole sheet","max_age_days":1},
-    {"id":"oz_spp","tab":"ЦЕНЫ ОЗ КЛИЕНТ","date_field":"datedoc","group_field":"nameblock","scopes":["ultra","laser","novok"],"max_age_days":1}
+    {
+      "id": "wb_spp",
+      "tab": "СПП ВБ",
+      "date_field": "datedoc",
+      "group_field": null,
+      "scope": "whole sheet",
+      "max_age_days": 1
+    },
+    {
+      "id": "oz_spp",
+      "tab": "ЦЕНЫ ОЗ КЛИЕНТ",
+      "date_field": "datedoc",
+      "group_field": "nameblock",
+      "scopes": [
+        "ultra",
+        "laser",
+        "novok"
+      ],
+      "max_age_days": 1
+    }
   ],
   "latest_date_rule": {
-    "timezone":"Europe/Moscow",
-    "accepted":"today and yesterday; calendar days, not rolling 24h",
-    "selection":"maximum across all eligible rows, not final row or per SKU",
-    "future":"problem, not success",
-    "unknown":"not a measured stale date",
-    "private_bindings":"book and actual gid not published",
-    "success_notification":false,
-    "source_writes":false,
-    "total_checks_with_original_sources":17
+    "timezone": "Europe/Moscow",
+    "accepted": "today and yesterday; calendar days, not rolling 24h",
+    "selection": "maximum across all eligible rows, not final row or per SKU",
+    "future": "problem, not success",
+    "unknown": "not a measured stale date",
+    "private_bindings": "book and actual gid not published",
+    "success_notification": false,
+    "source_writes": false,
+    "total_checks_with_original_sources": 17
+  },
+  "spp_message_format": {
+    "id": "compact_v1",
+    "section": "Скидка постоянного покупателя",
+    "line": "ПЛОЩАДКА [— МАГАЗИН] — последняя дата обновления: ДД.ММ.ГГГГ",
+    "unknown_date": "не установлена",
+    "include_reason": false,
+    "include_allowed_interval": false,
+    "preserve_archived_rendering": true
   }
 }
