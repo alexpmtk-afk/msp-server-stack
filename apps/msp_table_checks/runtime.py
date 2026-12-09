@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks
 import monthly_report
+import column_presence
 
 ROOT = Path('/home/hermes/.local/share/msp/table-checks')
 MSK = ZoneInfo('Europe/Moscow')
@@ -98,6 +99,8 @@ def reader():
 
 
 def failed(source, code, now=None):
+    if source.get('kind') == 'column_presence':
+        return column_presence.failure(source, code if code in REASONS else 'READ')
     if source.get('kind') == 'monthly_report':
         return monthly_report.failure(source, code if code in REASONS else 'READ', now or datetime.now(MSK))
     if source.get('kind') == 'latest_date':
@@ -139,7 +142,9 @@ def read_source(source, get, now=None):
                {'valueRenderOption': 'UNFORMATTED_VALUE'})
     rows = data.get('values', [])
     try:
-        if source.get('kind') == 'monthly_report':
+        if source.get('kind') == 'column_presence':
+            result = column_presence.assess(source, rows)
+        elif source.get('kind') == 'monthly_report':
             result = monthly_report.assess(source, rows, now or datetime.now(MSK), locale)
         elif source.get('kind') == 'latest_date':
             result = checks.assess_latest(source, rows, now or datetime.now(MSK))
@@ -255,6 +260,11 @@ def validate_document(doc):
         source = expected[result['source_id']]
         if result['label'] != source['label'] or result['tab'] != source['tab']:
             raise ValueError('SOURCE_IDENTITY')
+        if source.get('kind') == 'column_presence':
+            if result.get('code') not in (*REASONS, 'READ_OK'):
+                raise ValueError('COLUMN_SOURCE_CODE')
+            column_presence.validate_result(source, result)
+            continue
         if source.get('kind') == 'monthly_report':
             if result.get('code') not in (*REASONS, 'READ_OK', 'NOT_DUE'):
                 raise ValueError('MONTHLY_SOURCE_CODE')
@@ -318,6 +328,24 @@ def render(doc, max_units=3800):
     latest_ids = {s['id'] for s in doc['registry']['sources'] if s.get('kind') == 'latest_date'}
     for source in doc['sources']:
         title = '«' + source['label'] + '»'
+        configured = next(s for s in doc['registry']['sources'] if s['id'] == source['source_id'])
+        if configured.get('kind') == 'column_presence':
+            lines = []
+            for row in source['items']:
+                if row['status'] == 'OK':
+                    continue
+                if source['code'] != 'READ_OK':
+                    reason = 'не удалось проверить таблицу'
+                elif row['status'] == 'UNKNOWN':
+                    reason = 'не удалось проверить столбец'
+                elif row['stats']['zero'] and not row['stats']['invalid']:
+                    reason = 'в таблице только нули'
+                else:
+                    reason = 'в таблице нет ненулевых числовых данных'
+                lines.append(row['label'] + ' — ' + reason)
+            if lines:
+                blocks.append(source['label'] + '\n' + '\n'.join(lines))
+            continue
         if source['source_id'] in monthly_ids:
             row = source['items'][0]
             if row['status'] not in ('OK', 'NOT_DUE'):

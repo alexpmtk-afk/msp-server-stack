@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 import re
 from zoneinfo import ZoneInfo
 import monthly_report
+import column_presence
 
 
 class InvalidSource(ValueError):
@@ -39,6 +40,9 @@ def validate(config):
             continue
         if source.get('kind') == 'monthly_report':
             monthly_report.validate_source(source)
+            continue
+        if source.get('kind') == 'column_presence':
+            column_presence.validate_source(source)
             continue
         if source.get('kind', 'presence') != 'presence':
             raise ValueError('CONFIG_KIND')

@@ -76,7 +76,7 @@ class MonthlyUpgradeTests(unittest.TestCase):
             app, root = self.fixture(Path(tmp))
             self.run_upgrade(app, root)
             cfg = json.loads((root / 'release/registry.json').read_text())
-            self.assertEqual(len(cfg['sources']), 6)
+            self.assertEqual(len(cfg['sources']), len(json.loads((app / 'registry.example.json').read_text())['sources']))
             self.assertEqual({s['book'] for s in cfg['sources'] if s['id'] in UPGRADE.IDS}, {'y' * 24})
             self.assertEqual({s['book'] for s in cfg['sources'] if s['id'] not in UPGRADE.IDS}, {'x' * 24})
             self.assertEqual((root / 'runs/old.json').read_text(), 'preserve history')
@@ -119,7 +119,8 @@ class MonthlyUpgradeTests(unittest.TestCase):
                 self.run_upgrade(app, root)
             self.assertEqual((root / 'release/checks.py').read_bytes(), b'old checks.py')
             self.assertEqual((root / 'release/runtime.py').read_bytes(), b'old runtime.py')
-            self.assertEqual(len(json.loads((root / 'release/registry.json').read_text())['sources']), 3)
+            total = len(json.loads((app / 'registry.example.json').read_text())['sources'])
+            self.assertEqual(len(json.loads((root / 'release/registry.json').read_text())['sources']), total - len(UPGRADE.IDS))
             self.assertTrue(all(not (root / 'release' / n).exists() for n in UPGRADE.ADDED))
             self.assertEqual((root / 'runs/old.json').read_text(), 'preserve history')
 

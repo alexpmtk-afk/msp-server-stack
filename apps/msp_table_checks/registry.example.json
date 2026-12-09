@@ -178,6 +178,35 @@
         "market_article",
         "Артикул"
       ]
+    },
+    {
+      "id": "stock_columns",
+      "kind": "column_presence",
+      "book": "",
+      "gid": 0,
+      "tab": "все_артикулы_чистый",
+      "label": "Остатки",
+      "value_rule": "nonzero_numeric",
+      "metrics": [
+        {
+          "id": "own_1c",
+          "field": "остаток ФБС",
+          "label": "Остатки из 1С",
+          "min_values": 1
+        },
+        {
+          "id": "seller_cabinets",
+          "field": "остаток ФБС 2",
+          "label": "Остатки в кабинетах маркетплейсов",
+          "min_values": 1
+        },
+        {
+          "id": "marketplace_fbo",
+          "field": "остаток ФБО",
+          "label": "Остатки на складах маркетплейсов",
+          "min_values": 1
+        }
+      ]
     }
   ],
   "spp_message_format": "compact_v1"
