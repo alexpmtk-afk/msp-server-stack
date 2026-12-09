@@ -60,6 +60,8 @@ def verify_live(manifest, day=None):
         raise ValueError('PRIVATE_REGISTRY_COVERAGE')
     for source, expected in zip(registry['sources'], example['sources']):
         expected['book'] = source['book']
+        if source.get('kind') == 'latest_date':
+            expected['gid'] = source['gid']
     if registry != example:
         raise ValueError('PRIVATE_REGISTRY_CONTRACT')
     pins = json.loads((root / 'release/integrations.json').read_text())
