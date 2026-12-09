@@ -85,6 +85,19 @@
     "source_writes": false,
     "total_checks_with_original_sources": 17
   },
+  "stock_columns": {
+    "kind": "column_presence",
+    "tab": "все_артикулы_чистый",
+    "fields": {"остаток ФБС": "Остатки из 1С", "остаток ФБС 2": "Остатки в кабинетах маркетплейсов", "остаток ФБО": "Остатки на складах маркетплейсов"},
+    "value_rule": "at least one finite nonzero number per whole column, including negative/fractional imports; not every SKU or six cabinet groups",
+    "all_zero_or_missing": "problem, not proof of actual physical stock or root cause",
+    "partial_bad_cells": "preserve stats; do not erase a known nonzero number",
+    "missing_duplicate_header": "UNKNOWN for affected field only",
+    "read_failure": "UNKNOWN for all three fields, not assumed zero",
+    "success_notification": false,
+    "direct_stock_api_or_source_writes": false,
+    "total_checks_with_original_sources": 23
+  },
   "monthly_report": {
     "kind": "monthly_report",
     "tabs": ["OZultra", "OZlaser", "OZnovok"],
