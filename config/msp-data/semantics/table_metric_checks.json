@@ -39,5 +39,17 @@
   "private_registry": "/home/hermes/.local/share/msp/table-checks/release/registry.json",
   "writes_to_source": false,
   "background_model_calls": false,
-  "reference": "docs/communication/TABLE_METRIC_CHECKS.md"
+  "reference": "docs/communication/TABLE_METRIC_CHECKS.md",
+  "freshness": {
+    "scope": "one per source, not six cabinet copies",
+    "policy": "same_moscow_day",
+    "locator": "last nonempty cell in first row; no fixed column",
+    "format": "optional 🔄 then DD-MM HH:MM",
+    "timezone": "Europe/Moscow; literal timestamp, no Etc/GMT shift",
+    "missing_invalid_or_other_date": "problem notification, never success",
+    "future_clock_time": "unconfirmed, problem notification",
+    "source_year": "absent; do not invent absolute source year",
+    "healthy_notification": false,
+    "total_checks_for_initial_source": 13
+  }
 }

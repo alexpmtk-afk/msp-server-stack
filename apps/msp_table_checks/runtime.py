@@ -97,15 +97,18 @@ def reader():
 
 
 def failed(source, code):
-    return {'source_id': source['id'], 'label': source['label'], 'tab': source['tab'],
+    result = {'source_id': source['id'], 'label': source['label'], 'tab': source['tab'],
             'code': code if code in REASONS else 'READ',
             'items': [{**scope, 'metric_id': metric['id'], 'field': metric['field'],
                        'label': metric['label'], 'minimum': metric['min_values'],
                        'count': None, 'group_rows': None, 'status': 'UNKNOWN'}
                       for scope in source['scopes'] for metric in source['metrics']]}
+    if 'freshness' in source:
+        result['freshness'] = checks.unknown_freshness(source)
+    return result
 
 
-def read_source(source, get):
+def read_source(source, get, now=None):
     base = '/v4/spreadsheets/' + source['book']
     meta = get(base, {'fields': 'spreadsheetId,sheets(properties(sheetId,title))'})
     if meta.get('spreadsheetId') != source['book']:
@@ -117,11 +120,19 @@ def read_source(source, get):
     area = "'" + source['tab'].replace("'", "''") + "'"
     data = get(base + '/values/' + urllib.parse.quote(area, safe=''),
                {'valueRenderOption': 'UNFORMATTED_VALUE'})
-    return checks.assess(source, data.get('values', []))
+    rows = data.get('values', [])
+    try:
+        result = checks.assess(source, rows)
+    except checks.InvalidSource as error:
+        result = failed(source, str(error))
+    if 'freshness' in source:
+        result['freshness'] = checks.header_freshness(source, rows, now or datetime.now(MSK))
+    return result
 
 
 def collect(path, config, factory=reader, now=None):
     checks.validate(config)
+    fixed_clock = now is not None
     now = now or datetime.now(MSK)
     if path.exists():
         saved = json.loads(path.read_text())
@@ -143,7 +154,7 @@ def collect(path, config, factory=reader, now=None):
     else:
         for index, source in enumerate(config['sources']):
             try:
-                result = read_source(source, get)
+                result = read_source(source, get, now if fixed_clock else None)
             except checks.InvalidSource as error:
                 result = failed(source, str(error))
             except urllib.error.HTTPError as error:
@@ -172,6 +183,25 @@ def validate_document(doc):
         source = expected[result['source_id']]
         if result['label'] != source['label'] or result['tab'] != source['tab']:
             raise ValueError('SOURCE_IDENTITY')
+        if 'freshness' in source:
+            fresh = result.get('freshness')
+            if not isinstance(fresh, dict):
+                raise ValueError('FRESHNESS_COVERAGE')
+            if result['code'] in ('READ_OK', 'HEADER') and fresh.get('status') != 'UNKNOWN':
+                observed_at = datetime.fromisoformat(fresh['checked_at'])
+                if (observed_at.astimezone(MSK).date().isoformat() != doc['day'] or
+                        observed_at < datetime.fromisoformat(doc['checked_at'])):
+                    raise ValueError('FRESHNESS_OBSERVATION_TIME')
+                expected_fresh = checks.freshness_value(source, fresh['raw'], fresh['column_1based'],
+                                                        observed_at)
+            else:
+                expected_fresh = checks.unknown_freshness(source)
+                if result['code'] == 'READ_OK':
+                    raise ValueError('FRESHNESS_UNCHECKED')
+            if fresh != expected_fresh:
+                raise ValueError('FRESHNESS_STATUS')
+        elif 'freshness' in result:
+            raise ValueError('UNEXPECTED_FRESHNESS')
         keys = {(s['market'], s['shop'], m['id']): (s, m)
                 for s in source['scopes'] for m in source['metrics']}
         observed = {(r['market'], r['shop'], r['metric_id']) for r in result['items']}
@@ -203,6 +233,17 @@ def render(doc, max_units=3800):
     blocks = []
     for source in doc['sources']:
         title = '«' + source['label'] + '»'
+        fresh = source.get('freshness')
+        if fresh and fresh['status'] not in ('OK', 'UNKNOWN'):
+            reasons = {'MISSING': 'метка обновления в конце первой строки не найдена',
+                       'INVALID': 'не удалось распознать дату обновления: ожидается ДД-ММ ЧЧ:ММ',
+                       'NOT_TODAY': 'дата обновления не сегодняшняя',
+                       'FUTURE_TIME': 'время обновления находится в будущем; свежесть не подтверждена'}
+            detail = reasons[fresh['status']]
+            if fresh['day_month'] is not None:
+                detail += '; последняя отметка: ' + fresh['day_month'] + ' ' + fresh['time']
+            detail += '; требуется дата ' + fresh['expected_day_month'] + ' по Москве.'
+            blocks.append(title + '\n❌ ' + fresh['label'] + ' — ' + detail)
         if source['code'] != 'READ_OK':
             blocks.append(title + '\n⚠️ ' + REASONS[source['code']])
             continue
@@ -302,7 +343,7 @@ def verify(root=ROOT, day=None):
     elif entry['status'] != 'SILENT_OK' or entry['parts']:
         raise ValueError('SILENCE_NOT_VERIFIED')
     return {'verified': True, 'day': day, 'status': entry['status'],
-            'metrics': sum(len(s['items']) for s in doc['sources']), 'messages': len(texts)}
+            'metrics': sum(len(s['items']) + ('freshness' in s) for s in doc['sources']), 'messages': len(texts)}
 
 
 def main():
@@ -323,7 +364,7 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         day = now.date().isoformat()
         config = json.loads((Path(__file__).parent / 'registry.json').read_text())
-        doc = collect(args.state / 'runs' / (day + '.json'), config, now=now)
+        doc = collect(args.state / 'runs' / (day + '.json'), config)
         if args.action == 'collect':
             print(json.dumps({'day': day, 'sources': doc['sources']}, ensure_ascii=False))
             return 0

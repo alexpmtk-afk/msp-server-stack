@@ -1,7 +1,9 @@
 """Pure, configuration-driven table metric presence checks. No transport or writes."""
 from collections import Counter
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 import re
+from zoneinfo import ZoneInfo
 
 
 class InvalidSource(ValueError):
@@ -44,6 +46,14 @@ def validate(config):
             if not metric['field'] or type(metric['min_values']) is not int or metric['min_values'] < 1:
                 raise ValueError('CONFIG_METRIC')
         labels = [source['label'], source['tab']]
+        if 'freshness' in source:
+            fresh = source['freshness']
+            if (fresh.get('policy') != 'same_moscow_day' or fresh.get('timezone') != 'Europe/Moscow' or
+                    fresh.get('locator') != 'last_nonempty_header_cell' or fresh.get('format') != 'DD-MM HH:MM' or
+                    not re.fullmatch(r'[a-z0-9_]{1,60}', fresh.get('id', '')) or
+                    fresh['id'] in {m['id'] for m in metrics}):
+                raise ValueError('CONFIG_FRESHNESS')
+            labels.append(fresh['label'])
         labels += [m['label'] for m in metrics]
         labels += [v for scope in scopes for v in (scope['market_name'], scope['shop_name'])]
         if any(not isinstance(s, str) or not s.strip() or len(s) > 160 or '\n' in s for s in labels):
@@ -79,3 +89,52 @@ def assess(source, rows):
                           'count': count, 'group_rows': group_rows[key], 'status': status})
     return {'source_id': source['id'], 'label': source['label'], 'tab': source['tab'],
             'code': 'READ_OK', 'rows_read': len(rows) - 1, 'items': items}
+
+
+def unknown_freshness(source):
+    config = source['freshness']
+    return {'id': config['id'], 'label': config['label'], 'policy': config['policy'],
+            'timezone': config['timezone'], 'raw': None, 'column_1based': None,
+            'day_month': None, 'time': None, 'expected_day_month': None,
+            'year_in_source': False, 'checked_at': None, 'status': 'UNKNOWN'}
+
+
+def freshness_value(source, raw, column, now):
+    if now is None or now.utcoffset() is None:
+        raise ValueError('FRESHNESS_CHECK_TIME')
+    now = now.astimezone(ZoneInfo('Europe/Moscow'))
+    result = unknown_freshness(source)
+    result.update(raw=raw, column_1based=column, expected_day_month=now.strftime('%d-%m'),
+                  checked_at=now.isoformat(), status='MISSING')
+    if raw is None:
+        return result
+    if type(column) is not int or column < 1:
+        raise ValueError('FRESHNESS_COLUMN')
+    value = str(raw).strip()
+    match = re.fullmatch(r'(?:🔄\s*)?([0-9]{2})-([0-9]{2})\s+([0-9]{2}):([0-9]{2})', value)
+    if not match:
+        if value.startswith('🔄') or re.match(r'[0-9]', value):
+            result['status'] = 'INVALID'
+        return result
+    day, month, hour, minute = map(int, match.groups())
+    try:
+        # A leap calendar validates day/month without assigning a source year.
+        datetime(2000, month, day, hour, minute)
+    except ValueError:
+        result['status'] = 'INVALID'
+        return result
+    result.update(day_month=f'{day:02d}-{month:02d}', time=f'{hour:02d}:{minute:02d}')
+    if (day, month) != (now.day, now.month):
+        result['status'] = 'NOT_TODAY'
+    elif (hour, minute) > (now.hour, now.minute):
+        result['status'] = 'FUTURE_TIME'
+    else:
+        result['status'] = 'OK'
+    return result
+
+
+def header_freshness(source, rows, now):
+    cells = [(index + 1, value) for index, value in enumerate(rows[0] if rows else [])
+             if value is not None and str(value).strip()]
+    column, raw = cells[-1] if cells else (None, None)
+    return freshness_value(source, raw, column, now)

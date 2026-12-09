@@ -71,7 +71,15 @@
           "label": "Минимальные цены",
           "min_values": 2
         }
-      ]
+      ],
+      "freshness": {
+        "id": "updated_today",
+        "label": "Дата обновления",
+        "policy": "same_moscow_day",
+        "timezone": "Europe/Moscow",
+        "locator": "last_nonempty_header_cell",
+        "format": "DD-MM HH:MM"
+      }
     }
   ]
 }
