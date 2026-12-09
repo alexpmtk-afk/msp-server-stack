@@ -60,7 +60,7 @@ def verify_live(manifest, day=None):
         raise ValueError('PRIVATE_REGISTRY_COVERAGE')
     for source, expected in zip(registry['sources'], example['sources']):
         expected['book'] = source['book']
-        if source.get('kind') in ('latest_date', 'monthly_report', 'column_presence'):
+        if source.get('kind') in ('latest_date', 'monthly_report', 'column_presence', 'economy_reports'):
             expected['gid'] = source['gid']
     if registry != example:
         raise ValueError('PRIVATE_REGISTRY_CONTRACT')

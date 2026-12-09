@@ -6,6 +6,7 @@ import re
 from zoneinfo import ZoneInfo
 import monthly_report
 import column_presence
+import economy_reports
 
 
 class InvalidSource(ValueError):
@@ -43,6 +44,9 @@ def validate(config):
             continue
         if source.get('kind') == 'column_presence':
             column_presence.validate_source(source)
+            continue
+        if source.get('kind') == 'economy_reports':
+            economy_reports.validate_source(source)
             continue
         if source.get('kind', 'presence') != 'presence':
             raise ValueError('CONFIG_KIND')
