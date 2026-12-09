@@ -4,14 +4,14 @@
   "state_root": "/home/hermes/.local/share/msp/table-checks",
   "review_root": "/home/hermes/.local/share/msp/review-complaints",
   "payload_sha256": {
-    "apps/hermes/msp_table_checks_skill/SKILL.md": "df1559246e3c7e7cf11b546b2af06265ec7dc068762f46a401b380b177478a54",
-    "apps/msp_table_checks/README.md": "2245b0e86048ffe907942795b8b7b3edfba17462e7907dc023c6a960979a9970",
-    "apps/msp_table_checks/checks.py": "c698c3de893805f55930fc117c52a225be76313ad817c763261811fa302b3ee2",
+    "apps/hermes/msp_table_checks_skill/SKILL.md": "f66a65167f9e0cc2305e1e33407d503cb47a140f1f0299b5698668b8b23ea2e6",
+    "apps/msp_table_checks/README.md": "2c1fcbd3e38ef99e36bd0cf9f5575a20266ce23e35705fc4cad73b28a9318e1a",
+    "apps/msp_table_checks/checks.py": "726d07ec4cfcac02548f96796f591f070877c89a89cfd32dd15d936133b15171",
     "apps/msp_table_checks/dispatch.py": "61df484396604238b4800bac317de4fb64eada004a168cbde153841ad208f4aa",
-    "apps/msp_table_checks/install.py": "c4e4cdd9ac93bdc45367f6e2b8e2b3eccaa4f06414493362432c34fa67aed286",
+    "apps/msp_table_checks/install.py": "5a16cfbf62fbfbb668478e56b543a7181f6e4c8c6c95f1c86c212a85ee97872c",
     "apps/msp_table_checks/integrations.example.json": "1d5b7306ed90bd9b8248fef0cda9c5f571cd6346c14e3b5b89b95c5e4ff36b02",
-    "apps/msp_table_checks/registry.example.json": "842071a50e022d86585b361b2bc6a84c42ec5018fa1f2836fc46243098708dc5",
-    "apps/msp_table_checks/runtime.py": "2b6efbb2583afb561fa45b045c774b6a2b3977d64eff61dc0012e8a21798275a",
+    "apps/msp_table_checks/registry.example.json": "fce82b1246a816c03e2eb493aff3bbc8115cf439792ad11e5abb62907669c0c3",
+    "apps/msp_table_checks/runtime.py": "ffe90066c0d8b6a123b1c738e9b5fd8837a325d41888e8ebbf88eca502a84bdf",
     "apps/msp_table_checks/systemd/msp-reviews-complaints.timer": "369652ea0ed9d9911df15e881d482591bf12d8e0abba6aa73d4199b066f3462c",
     "apps/msp_table_checks/systemd/msp-table-checks-worker.service": "c60fac92a9a4a88b05b96d66a452fa6b307b20ed9e82009d55dfa52916b4f85b",
     "apps/msp_table_checks/systemd/msp-table-checks.service": "e5e13c6ca4a71e27d6526b36e42ffa90f9ad609e1a37c1fe8acac0da6a87330d",
@@ -19,32 +19,37 @@
     "apps/msp_table_checks/tests/test_presence.py": "fe5d370a0a1d2991184ecd45a08622904563b0208c1a6dc4571ad4235e06d4ec",
     "apps/msp_table_checks/tests/test_release.py": "ae85ef0bbb8f22bf1239f5a0d1681d34ec01e3ca6c6feb7bd7d6f933fc46be8a",
     "apps/msp_table_checks/tests/test_runtime.py": "c2ebfd655be2cccb46ace51a2394c549d5574f7c3248691d45722a65fcb41a84",
-    "apps/msp_table_checks/verify_installed.py": "9d9287728edd989d9c784554a5218df1531f32b120f3acc62eaaba6f75595256",
+    "apps/msp_table_checks/verify_installed.py": "843a2200a17ceb6ae6e3bcf6e2d5514f137eec9d77fa27956dab93e0be0077b2",
     "config/msp-data/semantics/reviews_schedule_20261209.json": "b9e7032ee01a0b68c8a7345c00cc54136befd25f9079d2fd9dd488878af9ec1d",
-    "config/msp-data/semantics/table_metric_checks.json": "6607d6a3f9a32f58ca20655fbce7e99e9e11856b290c382627e0a0406e3fe8d9",
+    "config/msp-data/semantics/table_metric_checks.json": "b339fd2b50e9c1400bbf4d0a96cbb06a4963a831d876b7588d5802756b9247f2",
     "deploy/table-checks/review-schedule/policy.json.patch": "e5e0888c674a04434e04eae59d6d5d5b59eaf86c948f9dedbcf2c08fff0efd63",
     "deploy/table-checks/review-schedule/schedule-0910-20261209.json": "c8ff60b3cd71d33c6bf3c7a46c91b9aa4ff51b9e4b21ed4213f33aadef8b94df",
     "deploy/table-checks/review-schedule/schedule-docs-0910-20261209.json": "527ce8e09bd8ff1afd58a9f47de411dea51be469b31f53857d4810512238f476",
     "deploy/table-checks/review-schedule/verify_external.py.patch": "0167c8df68562807684c3d65cd4fa89b2e86e7b19ca99801f3495f94687764ff",
-    "docs/communication/TABLE_METRIC_CHECKS.md": "2660c1f7c6de5b72c4d2b5e52d403d3fc8b852e7571a9bc93f9706b6f7a29546",
+    "docs/communication/TABLE_METRIC_CHECKS.md": "6453313094714bdbf2d8cf58bf2d12ae8de385b959c328933d8b0e69a62340d1",
     "docs/operations/REVIEWS_SCHEDULE_0910_20261209.md": "91c636c586ab925d58531c8aa59e7dcab1678b11494d7bdcfb51d0dc766bf436",
     "apps/msp_table_checks/tests/test_freshness.py": "4d0f663b4be9968381c489e22274f33e8ceeef37a3239ab7be64d5a38d80c9aa",
     "apps/msp_table_checks/tests/test_upgrade.py": "311825d916358d4c74fe82c263ebba386daecc55754c48e319a4b4d51b7e85c4",
     "apps/msp_table_checks/upgrade_freshness.py": "8d100d2891b884701ad560e1973237ed2ccdcec8ef4bf8f96771db25e96b5d31",
     "apps/msp_table_checks/tests/test_latest_dates.py": "4a0e75274848d47b4c204a8731b1a04bccd8d51e641d60c18b6c3e3650af2a48",
-    "apps/msp_table_checks/tests/test_spp_upgrade.py": "3e23923113bfb0dea5e22b7190340439b4cd6a3c640ad0cf32aeef45831e81db",
-    "apps/msp_table_checks/upgrade_spp.py": "1a879be4e269bf0da75f031856ad1de6ed1658b80167de25c0cdbfa134c082f3"
+    "apps/msp_table_checks/tests/test_spp_upgrade.py": "a29d2896e3ba2d850d952ec95c5bbba4a5b1dad8da08ed0ee27d859390e51345",
+    "apps/msp_table_checks/upgrade_spp.py": "1a879be4e269bf0da75f031856ad1de6ed1658b80167de25c0cdbfa134c082f3",
+    "apps/msp_table_checks/monthly_report.py": "a0c0cc7d44be1621765466de62ea282a149631377888595fa22b16aad0171ff9",
+    "apps/msp_table_checks/period_value.py": "87e75a4b13242ffff25c758d509d701a0c324acc792b51ff2329d0e04ba5db9e",
+    "apps/msp_table_checks/upgrade_monthly_reports.py": "767ec690b82a408cccb5eb4b1b0206b2456df82e684a6ea8eddb1dfad6eeb1ca",
+    "apps/msp_table_checks/tests/test_monthly_reports.py": "02e15f7642f21221f5d1adfed9a220f47e5fca3610b0460fbb1c0130f2b259ed",
+    "apps/msp_table_checks/tests/test_monthly_upgrade.py": "95d50268dc2297d2b107f43a2b4ddc1760f9b7205eb785cf5e4d16ec5606a019"
   },
   "installed_files": [
     {
       "source": "apps/msp_table_checks/checks.py",
       "target": "/home/hermes/.local/share/msp/table-checks/release/checks.py",
-      "sha256": "c698c3de893805f55930fc117c52a225be76313ad817c763261811fa302b3ee2"
+      "sha256": "726d07ec4cfcac02548f96796f591f070877c89a89cfd32dd15d936133b15171"
     },
     {
       "source": "apps/msp_table_checks/runtime.py",
       "target": "/home/hermes/.local/share/msp/table-checks/release/runtime.py",
-      "sha256": "2b6efbb2583afb561fa45b045c774b6a2b3977d64eff61dc0012e8a21798275a"
+      "sha256": "ffe90066c0d8b6a123b1c738e9b5fd8837a325d41888e8ebbf88eca502a84bdf"
     },
     {
       "source": "apps/msp_table_checks/dispatch.py",
@@ -84,7 +89,7 @@
     {
       "source": "apps/hermes/msp_table_checks_skill/SKILL.md",
       "target": "/home/hermes/.hermes/skills/productivity/msp-table-checks/SKILL.md",
-      "sha256": "df1559246e3c7e7cf11b546b2af06265ec7dc068762f46a401b380b177478a54"
+      "sha256": "f66a65167f9e0cc2305e1e33407d503cb47a140f1f0299b5698668b8b23ea2e6"
     },
     {
       "target": "/home/hermes/.local/share/msp/review-complaints/verify_external.py",
@@ -95,6 +100,16 @@
       "target": "/home/hermes/.local/share/msp/review-complaints/policy.json",
       "sha256": "8f5e46369cd268e0eb2059cfd05fedde567c4d0ebd256886f3f5e3bba36f08de",
       "source_patch": "deploy/table-checks/review-schedule/policy.json.patch"
+    },
+    {
+      "source": "apps/msp_table_checks/monthly_report.py",
+      "target": "/home/hermes/.local/share/msp/table-checks/release/monthly_report.py",
+      "sha256": "a0c0cc7d44be1621765466de62ea282a149631377888595fa22b16aad0171ff9"
+    },
+    {
+      "source": "apps/msp_table_checks/period_value.py",
+      "target": "/home/hermes/.local/share/msp/table-checks/release/period_value.py",
+      "sha256": "87e75a4b13242ffff25c758d509d701a0c324acc792b51ff2329d0e04ba5db9e"
     }
   ],
   "private_review_patches": [
@@ -170,5 +185,26 @@
     "before_runtime_sha256": "863d09786046b59ce5b52109b19b287a79cd40d8e4e239598d6f862649374271",
     "preserve_archived_receipts": true,
     "resend": false
+  },
+  "monthly_report_upgrade": {
+    "source_ids": [
+      "oz_finance_ultra",
+      "oz_finance_laser",
+      "oz_finance_novok"
+    ],
+    "before_code_sha256": {
+      "checks.py": "c698c3de893805f55930fc117c52a225be76313ad817c763261811fa302b3ee2",
+      "runtime.py": "2b6efbb2583afb561fa45b045c774b6a2b3977d64eff61dc0012e8a21798275a"
+    },
+    "new_modules": [
+      "monthly_report.py",
+      "period_value.py"
+    ],
+    "private_bindings": "monthly-report-source-bindings.json",
+    "start_day_inclusive": 4,
+    "expected_period": "previous calendar month and year",
+    "total_checks_after_upgrade": 20,
+    "preserve_existing_daily_receipts": true,
+    "acceptance_scope": "new monthly report sources only, separate from old daily notices"
   }
 }

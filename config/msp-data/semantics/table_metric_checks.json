@@ -85,6 +85,23 @@
     "source_writes": false,
     "total_checks_with_original_sources": 17
   },
+  "monthly_report": {
+    "kind": "monthly_report",
+    "tabs": ["OZultra", "OZlaser", "OZnovok"],
+    "start_day_inclusive": 4,
+    "timezone": "Europe/Moscow",
+    "expected_period": "previous calendar month and year; January requires previous December",
+    "before_start_day": "NOT_DUE; no financial source GET and no financial warning",
+    "column": "rightmost sales-month header, ignoring technical refresh marker; not fixed position or chronological max",
+    "value_presence": "at least one numeric value including zero/negative; not every SKU or strictly positive",
+    "period_parser": "RU/EN month names, abbreviations, numeric/date/Google serial; no missing-year guess; workbook locale for ambiguous full dates",
+    "healthy_notification": false,
+    "missing_notification": "Финансовый отчёт Ozon; ЮРЛИЦО — не получен за ММ.ГГГГ; each due day until present",
+    "unknown_notification": "ЮРЛИЦО — не удалось проверить отчёт за ММ.ГГГГ; never false missing",
+    "source_writes": false,
+    "total_checks_with_original_sources": 20,
+    "scope_limit": "table presence only, not completeness or verified official marketplace download"
+  },
   "spp_message_format": {
     "id": "compact_v1",
     "section": "Скидка постоянного покупателя",

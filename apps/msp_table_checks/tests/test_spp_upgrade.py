@@ -39,7 +39,7 @@ class SPPUpgradeTests(unittest.TestCase):
         configured['sources'][0]['book'] = 'x' * 24
         (root / 'release/registry.json').write_text(json.dumps(configured))
         bindings = {s['id']: {'book': 'x' * 24, 'tab': s['tab'], 'gid': i + 10}
-                    for i, s in enumerate(example['sources'][1:])}
+                    for i, s in enumerate(s for s in example['sources'] if s['id'] in UPGRADE.IDS)}
         (root / 'spp-source-bindings.json').write_text(json.dumps(bindings))
         return app, root
 

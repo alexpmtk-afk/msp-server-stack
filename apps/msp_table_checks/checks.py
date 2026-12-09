@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 import re
 from zoneinfo import ZoneInfo
+import monthly_report
 
 
 class InvalidSource(ValueError):
@@ -35,6 +36,9 @@ def validate(config):
             raise ValueError('CONFIG_TAB')
         if source.get('kind') == 'latest_date':
             validate_latest_source(source)
+            continue
+        if source.get('kind') == 'monthly_report':
+            monthly_report.validate_source(source)
             continue
         if source.get('kind', 'presence') != 'presence':
             raise ValueError('CONFIG_KIND')
