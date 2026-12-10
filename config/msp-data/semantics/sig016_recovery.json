@@ -1,0 +1,12 @@
+{
+  "rule_id": "SIG016_RECOVERY_10X60_V1_20261210",
+  "max_attempts_including_first": 10,
+  "pause_seconds": 60,
+  "pause_measured_from": "previous_completion",
+  "honor_retry_after": true,
+  "intermediate_messages": false,
+  "stop_on_verified_success": true,
+  "unknown_mutation": "read-only reconciliation; no replay",
+  "keep_prior_attempts": true,
+  "guide": "docs/signals/SIG016_RECOVERY_10X60.md"
+}
