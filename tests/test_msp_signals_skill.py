@@ -1,5 +1,7 @@
 """Static, no-network Hermes MSP signal skill contract tests."""
 import re
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from datetime import date
@@ -12,6 +14,24 @@ SIM = ROOT / 'docs/signals/SIMULATED_NOTIFICATIONS.md'
 INSTALLER = ROOT / 'scripts/deploy/install-msp-signals-skill.sh'
 
 class SignalSkillContractTests(unittest.TestCase):
+    def test_sig015_override_scope_regressions_and_rule_mirrors(self):
+        canonical = ROOT/'docs/signals/SIG015_ZERO_STOCK_CARDS.md'
+        reference = ROOT/'apps/hermes/msp_signals_skill/references/sig015-zero-stock-cards.md'
+        rule = 'SIG015_OVERRIDE_SCOPE_V1_20261210:'
+        self.assertEqual([line for line in canonical.read_text().splitlines() if line.startswith(rule)],
+                         [line for line in reference.read_text().splitlines() if line.startswith(rule)])
+        for path in (canonical, SKILL, ROOT/'config/msp-data/semantics/sig015_zero_stock_cards.json'):
+            self.assertIn('SIG015_OVERRIDE_SCOPE_V1_20261210', path.read_text())
+        # Exercise the actual lifecycle regression from the existing CI job,
+        # in a child with production data/credentials and network denied.
+        probe = ('from scripts.run_sig015_offline import GUARD; exec(GUARD, {}); '
+                 'import unittest; '
+                 'suite=unittest.defaultTestLoader.loadTestsFromName("apps.msp_sig015_test.test_override_scope"); '
+                 'result=unittest.TextTestRunner().run(suite); '
+                 'raise SystemExit(0 if result.wasSuccessful() else 1)')
+        result = subprocess.run([sys.executable, '-c', probe], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
     def test_skill_frontmatter_and_manual_dispatch_terms(self):
         skill = SKILL.read_text(encoding='utf-8')
         self.assertTrue(skill.startswith('---\nname: msp-signals\n'))

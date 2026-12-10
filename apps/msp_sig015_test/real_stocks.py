@@ -11,6 +11,13 @@ TITLE='Реальные остатки'
 GID=2130057563
 LINK='https://docs.google.com/spreadsheets/d/'+BOOK+'/edit#gid='+str(GID)
 
+def allows_distribution(item,override):
+    """Accept a scoped skip, never a failed or foreign-company table check."""
+    if override.get('state') in ('not_found','positive'):return True
+    return (override.get('state')=='not_applicable' and item.get('store')=='laser'
+        and override.get('book')==BOOK and override.get('sheet_id')==GID
+        and override.get('title')==TITLE)
+
 def column_name(index):
     name=''
     while index>=0:

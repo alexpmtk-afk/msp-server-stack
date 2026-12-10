@@ -13,11 +13,13 @@ try:
     from . import worker as base
     from .read_retry import measure as retry_measure
     from . import human_exception as human
+    from .real_stocks import allows_distribution
 except ImportError:
     import msp_diag as diagnostics
     import worker as base
     from read_retry import measure as retry_measure
     import human_exception as human
+    from real_stocks import allows_distribution
 
 RULE='SIG015_LIVE_AUTOMATION_V1_20261120'
 DISTRIBUTION='Программа «Маркетплейсы» не распределила остаток по карточке.'
@@ -200,7 +202,8 @@ class LiveWorker(base.Worker):
                     attribution=str(history['author'])+', '+edited.strftime('%d.%m.%y в %H:%M МСК')
                 except (ValueError,TypeError):pass
             return 'Товар обнулён с помощью таблицы «Реальные остатки». ('+attribution+')\n'+override['url']
-        if e.get('real_stocks_override',{}).get('state') in ('unknown','ambiguous'):
+        if ('real_stocks' in e.get('errors',{})
+            or e.get('real_stocks_override',{}).get('state') in ('unknown','ambiguous')):
             return 'Проверка не завершена: не удалось однозначно проверить таблицу «Реальные остатки».'
         if 'situation4' in e['facts']:return DISTRIBUTION
         if e['result']=='unagreed':
@@ -348,19 +351,21 @@ class LiveWorker(base.Worker):
             if self.real_stocks and 'situation4' in e['facts'] and (e.get('accounted',{}).get('fbo',{}).get('quantity')==0 or self.settings.get('shared_distribution_balance')) and 'real_stocks_override' not in e:
                 try:override=self.real_stocks(item,e)
                 except Exception as exc:override=dict(state='unknown',error=type(exc).__name__)
+                if not isinstance(override,dict):override=dict(state='unknown',reason='Invalid table response')
                 e['real_stocks_override']=override
                 if override.get('state')=='zero':
                     e['facts'].remove('situation4');e['facts'].append('situation6')
                     e['result']='real_stocks_zero'
-                elif override.get('state') not in ('not_found','positive'):
+                elif not allows_distribution(item,override):
                     e['facts'].remove('situation4');e['result']='read_error'
                     e['errors']['real_stocks']='Override table not reliably checked'
                 self.save(item,obj,'checked')
             if self.settings.get('shared_distribution_balance') and 'situation4' in e['facts'] and 'distribution_balance' not in e:
                 override=e.get('real_stocks_override',{})
-                if override.get('state') not in ('not_found','positive'):
+                if not allows_distribution(item,override):
                     e['facts'].remove('situation4');e['result']='read_error'
                     e['real_stocks_override']=dict(override,state='unknown')
+                    e['errors']['real_stocks']='Override table not reliably checked'
                 else:
                     try:from .distribution_balance import step,RULE as balance_rule
                     except ImportError:from distribution_balance import step,RULE as balance_rule
