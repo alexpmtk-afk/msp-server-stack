@@ -337,10 +337,10 @@ class RetryMixin:
         technical = any(r['state'] == 'retry_wait' for r in rows)
         if not technical and any(r['state'] == 'accepted' for r in rows):
             return  # Pending alone is not failure. Other technical items can complete a failed round.
+        if technical:rows=self.report_fbo_rows(rows)
         complete = self.now()
         pause = max([self.retry_policy['pause_seconds']]+[json.loads(r['payload']).get('retry_after',0) for r in rows])
         due = (complete+timedelta(seconds=pause)).isoformat() if technical and number < 10 else None
-        if technical:rows=self.report_fbo_rows(rows)
         authorization=any(json.loads(r['payload']).get('authorization_denied') for r in rows)
         if authorization:
             technical=False;due=None

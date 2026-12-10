@@ -155,6 +155,19 @@ class Recovery(Retry):
             return SimpleNamespace(returncode=0,stdout='{"success":true,"data":{}}')
         self.m.real_mcp('marketplaces_stock_get',{},run=run,preserve_errors=True)
 
+    def test_pause_starts_after_supplemental_fbo_read_finishes(self):
+        self.setup_recovery()
+        def rpc(n,p):
+            if n.endswith('fbs_zero'):
+                self.calls.append((n,p))
+                return {'success':False,'error':'MCP tool execution failed'}
+            if n.endswith('fbo_get'):
+                self.now+=timedelta(seconds=47)
+                return {'target':{'marketplace':'ozon','blockid':2,'offer_id':'ABC-1','product_id':456},'fbo_stock':1}
+            return self.rpc(n,p)
+        self.worker(rpc=rpc).cycle()
+        self.assertGreaterEqual(self.m.timestamp(self.cycle_row()['next_due_at']),self.now+timedelta(seconds=60))
+
 
 def load_tests(loader, tests, pattern):
     return unittest.TestSuite(Recovery(name) for name in sorted(Recovery.__dict__) if name.startswith('test_'))
