@@ -14,6 +14,9 @@ def norm(value):
 
 
 def validate_source(source):
+    policy = source.get('article_policy')
+    if policy not in (None, 'current_rows_v1'):
+        raise ValueError('CONFIG_ECONOMY_ARTICLE_POLICY')
     if (source.get('market') not in ('wb', 'oz') or source.get('shop') not in ('ultra', 'laser', 'novok') or
             source.get('tab') != 'storeeco_' + source['market'] + '_' + source['shop'] or
             source.get('timezone') != 'Europe/Moscow' or source.get('identity_fields') != FIELDS or
@@ -28,10 +31,16 @@ def validate_source(source):
     for report in reports:
         if norm(report.get('name')) != norm(NAMES[report['id']]):
             raise ValueError('CONFIG_ECONOMY_REPORT_NAME')
-        if not isinstance(report.get('articles'), list) or not report['articles']:
-            raise ValueError('CONFIG_ECONOMY_ARTICLES')
-        labels += [report.get('name'), report.get('label')] + report['articles']
-        articles += [norm(a) for a in report['articles']]
+        labels += [report.get('name'), report.get('label')]
+        if policy == 'current_rows_v1':
+            if 'articles' in report:
+                raise ValueError('CONFIG_ECONOMY_FIXED_ARTICLES')
+        else:
+            # Only historical snapshots retain the original inventory contract.
+            if not isinstance(report.get('articles'), list) or not report['articles']:
+                raise ValueError('CONFIG_ECONOMY_ARTICLES')
+            labels += report['articles']
+            articles += [norm(a) for a in report['articles']]
     if len(articles) != len(set(articles)):
         raise ValueError('CONFIG_ECONOMY_ARTICLES')
     if any(not isinstance(s, str) or not s.strip() or len(s) > 160 or '\n' in s for s in labels):
@@ -95,6 +104,8 @@ def assess_evidence(source, evidence, now):
     result = failure(source, 'READ_OK', now)
     result.update(server=timestamp(raw_server, now), column_1based=col + 1 if col is not None else None,
                   rows_read=len(rows), evidence=evidence)
+    if source.get('article_policy') == 'current_rows_v1':
+        return assess_current_rows(source, result, rows, col, now)
     by_article = {}
     structural = False
     known = {norm(a) for report in source['reports'] for a in report['articles']}
@@ -118,6 +129,39 @@ def assess_evidence(source, evidence, now):
         combined = [state, result['server']['status']]
         effective = next((s for s in ('UNKNOWN', 'FUTURE_TIME', 'NOT_TODAY') if s in combined), 'OK')
         item.update(status=effective, report_status=state, articles=measured)
+    return result
+
+
+def assess_current_rows(source, result, rows, col, now):
+    """Classify every current row by its report, never by an article inventory."""
+    measured = {r['id']: [] for r in source['reports']}
+    structural = False
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {'market', 'shop', 'article', 'stamp'}:
+            raise ValueError('ECONOMY_ROW')
+        if (norm(row['market']) != source['market'] or norm(row['shop']) != source['shop'] or
+                not isinstance(row['article'], str) or not row['article'].strip()):
+            structural = True
+        text = norm(row['stamp']) if isinstance(row['stamp'], str) else ''
+        reports = [r for r in source['reports'] if re.search(
+            re.escape(norm(r['name'])) + r'(?=$|\s|🗓|⏺)', text)]
+        if not reports and source['market'] == 'wb' and 'еженедельные детализации' in text:
+            # A weekly-only row still cannot prove the required daily report.
+            reports = [r for r in source['reports'] if r['id'] == 'daily']
+        if not reports:
+            structural = True
+        for report in reports:
+            value = report_stamp(row['stamp'] if col is not None else None, report['name'], now)
+            measured[report['id']].append({'article': row['article'], **value})
+    for item in result['items']:
+        articles = measured[item['report_id']]
+        statuses = [a['status'] for a in articles]
+        state = ('UNKNOWN' if structural or not articles or 'UNKNOWN' in statuses else
+                 'FUTURE_TIME' if 'FUTURE_TIME' in statuses else
+                 'NOT_TODAY' if 'NOT_TODAY' in statuses else 'OK')
+        effective = next((s for s in ('UNKNOWN', 'FUTURE_TIME', 'NOT_TODAY')
+                          if s in (state, result['server']['status'])), 'OK')
+        item.update(status=effective, report_status=state, articles=articles)
     return result
 
 
