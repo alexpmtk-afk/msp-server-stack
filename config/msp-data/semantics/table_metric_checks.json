@@ -88,24 +88,37 @@
   "economy_reports": {
     "kind": "economy_reports",
     "tabs": "storeeco_<wb|oz>_<ultra|laser|novok>",
-    "identity_fields": ["мп", "производство", "начисления"],
+    "identity_fields": [
+      "мп",
+      "производство",
+      "начисления"
+    ],
     "server_locator": "unique 🔄 header; ignore right-hand info column; no fixed AB",
     "server_and_reports_policy": "current Moscow day; literal DD-MM HH:MM; no source year invention; no future time",
-    "ozon": "all expected articles of Экономика магазина; one result per cabinet",
-    "wildberries": ["Ежедневные детализации", "Сводный по продавцу"],
+    "ozon": "all current rows by Экономика магазина; one result per cabinet",
+    "wildberries": [
+      "Ежедневные детализации",
+      "Сводный по продавцу"
+    ],
     "weekly": "never substitutes daily; old weekly does not fail fresh daily",
-    "unknown": "missing/duplicate/foreign/unrecognized article/date/source is not old or healthy",
+    "unknown": "missing required report group, unknown report/date, foreign market/shop or read error; not changed article count",
     "server_only_problem": "single cabinet warning, not duplicate WB report lines",
     "result_status": "server plus reports; report_status preserves independent report verdict",
     "new_results": 9,
     "configured_total_results": 32,
     "success_notification": false,
-    "source_writes_or_vendor_api_or_llm": false
+    "source_writes_or_vendor_api_or_llm": false,
+    "article_policy": "current_rows_v1",
+    "article_inventory_or_count": "not fixed; additions/removals/renames are normal"
   },
   "stock_columns": {
     "kind": "column_presence",
     "tab": "все_артикулы_чистый",
-    "fields": {"остаток ФБС": "Остатки из 1С", "остаток ФБС 2": "Остатки в кабинетах маркетплейсов", "остаток ФБО": "Остатки на складах маркетплейсов"},
+    "fields": {
+      "остаток ФБС": "Остатки из 1С",
+      "остаток ФБС 2": "Остатки в кабинетах маркетплейсов",
+      "остаток ФБО": "Остатки на складах маркетплейсов"
+    },
     "value_rule": "at least one finite nonzero number per whole column, including negative/fractional imports; not every SKU or six cabinet groups",
     "all_zero_or_missing": "problem, not proof of actual physical stock or root cause",
     "partial_bad_cells": "preserve stats; do not erase a known nonzero number",
@@ -117,7 +130,11 @@
   },
   "monthly_report": {
     "kind": "monthly_report",
-    "tabs": ["OZultra", "OZlaser", "OZnovok"],
+    "tabs": [
+      "OZultra",
+      "OZlaser",
+      "OZnovok"
+    ],
     "start_day_inclusive": 4,
     "timezone": "Europe/Moscow",
     "expected_period": "previous calendar month and year; January requires previous December",
