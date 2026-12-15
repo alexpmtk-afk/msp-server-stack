@@ -14,6 +14,14 @@ SIM = ROOT / 'docs/signals/SIMULATED_NOTIFICATIONS.md'
 INSTALLER = ROOT / 'scripts/deploy/install-msp-signals-skill.sh'
 
 class SignalSkillContractTests(unittest.TestCase):
+    def test_sig016_recovery_and_error_envelope_offline(self):
+        for path in (ROOT/'docs/signals/SIG016_RECOVERY_10X60.md',SKILL,
+                     ROOT/'config/msp-data/semantics/sig016_recovery.json'):
+            self.assertIn('SIG016_RECOVERY_10X60_V1_20261210',path.read_text())
+        result=subprocess.run([sys.executable,str(ROOT/'scripts/run_sig016_offline.py')],
+                              cwd=ROOT,capture_output=True,text=True,timeout=120)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+
     def test_sig015_override_scope_regressions_and_rule_mirrors(self):
         canonical = ROOT/'docs/signals/SIG015_ZERO_STOCK_CARDS.md'
         reference = ROOT/'apps/hermes/msp_signals_skill/references/sig015-zero-stock-cards.md'

@@ -14,6 +14,8 @@ MSP_HUMAN_WAIT_PARTIAL_BATCH_V1_20261204: канон docs/signals/HUMAN_WAIT_PAR
 
 # МСП — обработка сигналов Marketplace
 
+SIG016_RECOVERY_10X60_V1_20261210: новаяSIG016-политика до10попыток всего/≥60сек после неудачи/cooldown без промежуточных сообщений; только незавершённое и безопасное, после possible mutation UUID/live/постоянное исключение без дубля. Opaque error не terminal после1попытки и не доказанная outage. First_at/счётчик/история/успехи/uncertain сохраняются. Читать references/sig016-recovery-10x60.md и docs/signals/SIG016_RECOVERY_10X60.md. Установка/новыйживойцикл отдельно; другие handlers не менять.
+
 SIG015_OVERRIDE_SCOPE_V1_20261210: неприменимость таблицы≠сбойMCP; точная область и guards в references/sig015-zero-stock-cards.md.
 
 SIG015_INITIAL_READ_REUSE_V1_20261203: references/sig015-initial-read-reuse.md, references/sig015-release-readiness.md. SIG015_COMPANY_INITIAL_REUSE_V1_20261203: references/sig015-company-read-reuse.md. Только initial/same-signal+scope; unknown/retry/control/команды не кэшировать.
