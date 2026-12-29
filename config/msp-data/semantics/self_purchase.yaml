@@ -1,4 +1,5 @@
 version: 12
+source_contract_revision: "2026-12-29"
 owner_correction_20261102:
   authority: docs/self-purchases/SEPARATE_PURCHASE_REVIEW_PLANS_20261102.md
   purchase_plan: repeated per-card planned own orders; not actual sales or units per row
@@ -80,8 +81,16 @@ fields:
     source: "Ссылка на отзыв"
     meaning: Ссылка на отзыв, если указана.
   review_draft:
-    source: "Черновик отзывов"
-    meaning: Текст/черновик отзыва, если указан.
+    source: null
+    legacy_optional_header: "Черновик отзывов"
+    current_source_provides: false
+    meaning: >
+      В действующем экспорте колонка удалена. Не требовать её в импорте и проверке06:10.
+      Старую колонку принимать при наличии; её отсутствие не означает очистку истории.
+      У существующего completed сохранять прежний review_draft; у плана — только при
+      совпадении исходной строки и marketplace/store/SKU. При повышении того же плана
+      до completed переносить сохранённый черновик. Для новой записи без прежнего
+      черновика — NULL. Не переносить текст от другого SKU/кабинета.
 views:
   planned: v_self_purchase_plan
   completed: v_self_purchase
@@ -90,10 +99,17 @@ reporting:
   completed_count_query: "SELECT count(*) FROM self_purchase -- exactly one recorded completed purchase per source row"
   never_sum_planned_quantity_into_sales: true
 source_contract:
-  current_headers: ["мп", "магазин", "market_article", "артикул_наш_▼", "наименование 1С", "Кол-во выкупов", "Дата выкупа", "Дата отзыва", "Ссылка на отзыв", "Черновик отзывов"]
+  current_headers: ["мп", "магазин", "market_article", "артикул_наш_▼", "наименование 1С", "Кол-во выкупов", "Дата выкупа", "Дата отзыва", "Кол-во отзывов", "Ссылка на отзыв", "", "ID записи реестра"]
+  ignored_columns: ["пустой технический заголовок"]
+  registry_record_id:
+    header: "ID записи реестра"
+    role: service_metadata
+    current_import_usage: "Не заменяет существующий business_key/source_ordinal; миграция ключей этим изменением не производится."
+  retired_required_columns: ["Черновик отзывов"]
+  missing_optional_draft: preserve_existing_history_or_null_for_new_record
   legacy_headers_accepted: ["Артикул МП", "Артикул наш", "Название товара"]
-  verified_current_headers_date: "2026-10-21"
-  verified_sources: ["самовыкупы (export)", "Реестр выкупов/отзывов (upstream)"]
+  verified_current_headers_date: "2026-12-29"
+  verified_sources: ["самовыкупы (export)"]
   header_matching: case_insensitive_and_trimmed
   processing_order: "product_catalog before self_purchase"
   current_store_resolution: "Use explicit source column магазин; no ЮЛ mapping or SKU-only fallback."
