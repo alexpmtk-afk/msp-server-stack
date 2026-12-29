@@ -139,8 +139,10 @@ def retire_self_purchase(c,key,run,source_row,reason):
 
 def selfbuy(c,rows,run,cfg):
     # Current CSV: explicit store in "магазин". Old CSV: legacy "ЮЛ".
-    m=cols(rows[0],{'marketplace':['мп'],'sku':['артикул мп','market_article'],'ia':['артикул наш','артикул_наш_▼'],'name':['название товара','наименование 1с'],'q':['кол-во выкупов'],'pd':['дата выкупа'],'rd':['дата отзыва'],'url':['ссылка на отзыв'],'draft':['черновик отзывов']})
+    m=cols(rows[0],{'marketplace':['мп'],'sku':['артикул мп','market_article'],'ia':['артикул наш','артикул_наш_▼'],'name':['название товара','наименование 1с'],'q':['кол-во выкупов'],'pd':['дата выкупа'],'rd':['дата отзыва'],'url':['ссылка на отзыв']})
     headers={hdr(v):i for i,v in enumerate(rows[0])}
+    # Current export no longer carries drafts. Absence must not erase history.
+    draft_col=headers.get('черновик отзывов')
     review_col=next((headers[k] for k in ('кол-во отзывов','количество отзывов') if k in headers),None)
     def save_review_plan(no,market,store,sku_value,value):
         c.execute('insert into self_purchase_plan_metrics values(?,?,?,?,?,?,?) '
@@ -201,11 +203,13 @@ def selfbuy(c,rows,run,cfg):
                 review_date=None if explicitly_not_purchased else dt(raw_review_date)
                 # For an explicit uncompleted marker retain the scheduled date
                 # in the plan (not the completed self_purchase event table).
+                old=c.execute('select row_hash,is_current,review_draft,marketplace,store,marketplace_sku from self_purchase_plan where source_row=?',(no,)).fetchone()
+                same_plan=old is not None and (old['marketplace'],old['store'],old['marketplace_sku'])==(market,store,planned_sku)
+                draft=txt(val(r,draft_col)) if draft_col is not None else old['review_draft'] if old is not None and same_plan else None
                 plan=(market,store,planned_sku,internal,name,planned_qty,
                       purchase_date if explicitly_not_purchased else None,review_date,
-                      txt(val(r,m['url'])),txt(val(r,m['draft'])))
+                      txt(val(r,m['url'])),draft)
                 rh=h(*plan)
-                old=c.execute('select row_hash,is_current from self_purchase_plan where source_row=?',(no,)).fetchone()
                 if old is None:
                     c.execute('insert into self_purchase_plan(source_row,marketplace,store,marketplace_sku,internal_article,product_name,quantity,purchase_date,review_date,review_url,review_draft,row_hash,first_seen_at,updated_at,is_current,last_change_run) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)',
                               (no,*plan,rh,stamp,stamp,run))
@@ -234,14 +238,20 @@ def selfbuy(c,rows,run,cfg):
             active_completed_keys.add(key)
             if same_listing and previous_key!=key:
                 obsolete_candidates[previous_key]=(no,'purchase_date_or_ordinal_changed')
-            old=c.execute('select row_hash,legal_entity from self_purchase where marketplace=? and store=? and marketplace_sku=? and purchase_date=? and source_ordinal=?',key).fetchone()
+            old=c.execute('select row_hash,legal_entity,review_draft from self_purchase where marketplace=? and store=? and marketplace_sku=? and purchase_date=? and source_ordinal=?',key).fetchone()
             # Current export has no "ЮЛ" column. Absence is not an instruction to
             # clear a historical legal-entity value on an existing completed event.
             # Never infer a legal entity from product title or marketplace SKU.
             if legal_col is None and old is not None:
                 legal=old['legal_entity']
+            draft=txt(val(r,draft_col)) if draft_col is not None else old['review_draft'] if old is not None else None
+            if draft_col is None and old is None:
+                prior_plan=c.execute('select review_draft from self_purchase_plan where source_row=? and marketplace=? and store=? and marketplace_sku=?',
+                                     (no,market,store,s)).fetchone()
+                if prior_plan is not None:
+                    draft=prior_plan['review_draft']
             x=(market,store,legal,s,internal,name,amount,purchase_date,
-               dt(val(r,m['rd'])),txt(val(r,m['url'])),txt(val(r,m['draft'])))
+               dt(val(r,m['rd'])),txt(val(r,m['url'])),draft)
             rh=h(*x)
             if old is None:
                 c.execute('insert into self_purchase values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(*x,rh,stamp,stamp,ordinal))
